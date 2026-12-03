@@ -107,6 +107,16 @@ export function createBlockId(prefix = "bloque") {
   return randomId(prefix);
 }
 
+export function isSafeImageSource(value: string) {
+  const src = value.trim();
+  if (!src) return false;
+
+  // Imágenes locales del proyecto o URLs http(s). Evitamos data:, javascript:
+  // y cualquier esquema que no corresponda a una imagen web.
+  if (/^\/(?!\/)/.test(src)) return true;
+  return /^https?:\/\//i.test(src);
+}
+
 export function slugify(value: string) {
   return (
     value
@@ -125,15 +135,64 @@ export function paragraphBlock(text: string): ParagraphBlock {
 }
 
 export function plainTextToBlocks(value: string): NewsBlock[] {
-  const paragraphs = value
-    .replace(/\r\n/g, "\n")
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
+  const lines = value.replace(/\r\n/g, "\n").split("\n");
+  const blocks: NewsBlock[] = [];
+  let paragraph: string[] = [];
 
-  if (paragraphs.length === 0) return [];
+  const flushParagraph = () => {
+    const text = paragraph.join(" ").replace(/\s+/g, " ").trim();
+    if (text) blocks.push(paragraphBlock(text));
+    paragraph = [];
+  };
 
-  return paragraphs.map((text) => paragraphBlock(text));
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+
+    if (!line) {
+      flushParagraph();
+      continue;
+    }
+
+    // Subtítulos generados por la IA o escritos a mano en formato Markdown.
+    const heading = line.match(/^#{2,3}\s+(.+)$/);
+    if (heading) {
+      flushParagraph();
+      blocks.push({
+        id: createBlockId("subtitulo"),
+        type: "heading",
+        text: heading[1].trim(),
+      });
+      continue;
+    }
+
+    // Imagen intercalada: ![Epígrafe descriptivo](https://…)
+    const image = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+    if (image) {
+      const src = image[2].trim();
+
+      if (isSafeImageSource(src)) {
+        flushParagraph();
+        const caption = image[1]
+          .trim()
+          .replace(/^["'“”«»\s]+|["'“”«»\s]+$/g, "");
+
+        blocks.push({
+          id: createBlockId("imagen"),
+          type: "image",
+          src,
+          alt: caption || "Imagen ilustrativa de la nota",
+          caption: caption || undefined,
+          size: "full",
+        });
+        continue;
+      }
+    }
+
+    paragraph.push(line);
+  }
+
+  flushParagraph();
+  return blocks;
 }
 
 function asString(value: unknown, fallback = "") {

@@ -1,0 +1,50 @@
+function normalizeCandidate(value: string | undefined) {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return "";
+
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+
+  // En Vercel las variables de dominio vienen sin protocolo. Para localhost
+  // usamos http; para el resto, https.
+  if (/^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(trimmed)) {
+    return `http://${trimmed}`;
+  }
+
+  return `https://${trimmed}`;
+}
+
+/**
+ * URL pública del sitio, sin barra final.
+ *
+ * Prioridad:
+ * 1. NEXT_PUBLIC_SITE_URL (configuración explícita)
+ * 2. VERCEL_PROJECT_PRODUCTION_URL (dominio de producción de Vercel)
+ * 3. VERCEL_URL (dominio del deployment actual)
+ * 4. localhost para desarrollo
+ */
+export function getSiteUrl() {
+  const candidates = [
+    process.env.NEXT_PUBLIC_SITE_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    process.env.VERCEL_URL,
+  ];
+
+  for (const candidate of candidates) {
+    const value = normalizeCandidate(candidate);
+    if (!value) continue;
+
+    try {
+      const url = new URL(value);
+      const pathname = url.pathname.replace(/\/+$/, "");
+      return `${url.origin}${pathname === "/" ? "" : pathname}`;
+    } catch {
+      // Si una variable está mal formada, probamos la siguiente.
+    }
+  }
+
+  return "http://localhost:3000";
+}
+
+export function absoluteUrl(pathname = "/") {
+  return new URL(pathname, `${getSiteUrl()}/`).toString();
+}

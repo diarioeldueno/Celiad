@@ -52,7 +52,8 @@ cp .env.example .env.local
 | `SUPABASE_SERVICE_ROLE_KEY` | Clave secreta de servidor (`sb_secret_…` o service_role clásica). Habilita escrituras y lecturas del panel. **Nunca** la expongas en el navegador. |
 | `GEMINI_API_KEY` | Clave de Google Gemini para el generador de notas. |
 | `GEMINI_MODEL` | Modelo de Gemini. Por defecto: `gemini-3.5-flash-lite`. Si configurás otro y falla por saturación, la ruta reintenta con `gemini-3.5-flash-lite`. |
-| `NEXT_PUBLIC_SITE_URL` | URL pública del sitio. Se usa en los enlaces de los correos. |
+| `NEXT_PUBLIC_SITE_URL` | URL pública del sitio. Se usa en los enlaces de los correos, el sitemap, robots.txt y las imágenes de Open Graph. En Vercel, si se omite, se usa el dominio de producción del proyecto. |
+| `GOOGLE_SITE_VERIFICATION` | Código de verificación de Google Search Console. Se publica como metaetiqueta `google-site-verification`. |
 | `NEXT_PUBLIC_SOCIAL_X` | Cuenta de X/Twitter. |
 | `NEXT_PUBLIC_SOCIAL_INSTAGRAM` | Cuenta de Instagram. |
 | `NEXT_PUBLIC_SOCIAL_YOUTUBE` | Canal de YouTube. |

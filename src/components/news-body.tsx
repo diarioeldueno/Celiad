@@ -81,11 +81,11 @@ function BlockImage({
   const size = SIZE_CLASSES[block.size] ?? SIZE_CLASSES.full;
 
   return (
-    <figure className={size}>
+    <figure className={`${size} overflow-hidden border border-rule bg-white`}>
       <div className="relative aspect-[16/10] overflow-hidden bg-sand">
         <NewsImage
           src={block.src}
-          alt={block.alt || "Imagen de la nota"}
+          alt={block.alt || block.caption || "Imagen de la nota"}
           sizes={
             variant === "print"
               ? "(min-width: 1024px) 640px, 100vw"
@@ -95,8 +95,14 @@ function BlockImage({
         />
       </div>
       {block.caption ? (
-        <figcaption className="mt-2 border-l-2 border-brand pl-3 text-xs leading-relaxed text-zinc-500">
-          <InlineMarkup text={block.caption} />
+        <figcaption className="flex gap-2 border-t border-rule px-4 py-3 text-xs leading-relaxed text-zinc-500">
+          <span
+            aria-hidden="true"
+            className="mt-1.5 h-3 w-0.5 shrink-0 bg-brand"
+          />
+          <span>
+            <InlineMarkup text={block.caption} />
+          </span>
         </figcaption>
       ) : null}
     </figure>

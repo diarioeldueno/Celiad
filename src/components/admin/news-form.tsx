@@ -316,7 +316,7 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
       const generatedBlocks = plainTextToBlocks(data.cuerpo);
       setBlocks(generatedBlocks.length > 0 ? generatedBlocks : [paragraphBlock("")]);
       setAiNotice(
-        "Borrador generado. Revisá los datos, ajustá la imagen y completá las marcas de color antes de publicar.",
+        "Borrador generado con subtítulos e imágenes intercaladas. Revisá que las imágenes carguen, ajustá los datos y completá las marcas de color antes de publicar.",
       );
     } catch (error) {
       setAiError(
@@ -374,8 +374,8 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
               )}
             </button>
             <p className="text-[11px] leading-relaxed text-zinc-500">
-              La IA completa título, bajada, categoría y cuerpo. Después podés
-              editar todo.
+              La IA completa título, bajada, categoría, cuerpo, subtítulos e
+              imágenes intercaladas. Después podés editar todo.
             </p>
           </div>
 

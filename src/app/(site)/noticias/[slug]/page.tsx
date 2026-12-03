@@ -32,19 +32,46 @@ export async function generateMetadata({
   const article = (await getPublicNews()).find((item) => item.slug === slug);
 
   if (!article) {
-    return { title: "Nota no encontrada" };
+    return {
+      title: "Nota no encontrada",
+      robots: { index: false, follow: false },
+    };
   }
+
+  const description = article.excerpt?.trim() || article.title;
+  const image = article.image?.trim() || "/images/hero-congreso.jpg";
+  const canonical = `/noticias/${article.slug}`;
 
   return {
     title: article.title,
-    description: article.excerpt,
+    description,
+    alternates: {
+      canonical,
+    },
     openGraph: {
       type: "article",
+      locale: "es_AR",
+      url: canonical,
+      siteName: "Celiad",
       title: article.title,
-      description: article.excerpt,
+      description,
       publishedTime: article.publishedAt,
+      modifiedTime: article.updatedAt,
       authors: [article.author],
-      images: article.image.startsWith("http") ? [article.image] : undefined,
+      section: article.category,
+      tags: [article.category],
+      images: [
+        {
+          url: image,
+          alt: article.title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: article.title,
+      description,
+      images: [image],
     },
   };
 }
