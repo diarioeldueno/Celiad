@@ -67,6 +67,18 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               Suscriptores
             </Link>
             <Link
+              href="/admin/fuentes"
+              className="px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/65 transition-colors hover:text-white"
+            >
+              Fuentes IA
+            </Link>
+            <Link
+              href="/admin/contactos"
+              className="px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/65 transition-colors hover:text-white"
+            >
+              Contactos
+            </Link>
+            <Link
               href="/"
               className="px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/65 transition-colors hover:text-white"
             >

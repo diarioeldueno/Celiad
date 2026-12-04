@@ -5,6 +5,9 @@
  * se siguen leyendo sin migración.
  */
 
+import { sanitizeSources } from "./news-sources";
+import type { NewsSource } from "./news-types";
+
 export type BlockSize = "full" | "wide" | "inset";
 
 export type ParagraphBlock = {
@@ -67,6 +70,8 @@ export type NewsBlock =
 export type NewsBodyMeta = {
   slug?: string;
   author?: string;
+  volanta?: string;
+  sources?: NewsSource[];
   opinion?: boolean;
   showOnHome?: boolean;
   showInSection?: boolean;
@@ -285,6 +290,8 @@ function parseDocument(value: unknown): NewsBodyDocument | null {
     v: 1,
     slug: asString(candidate.slug) || undefined,
     author: asString(candidate.author) || undefined,
+    volanta: asString(candidate.volanta) || undefined,
+    sources: sanitizeSources(candidate.sources),
     opinion: typeof candidate.opinion === "boolean" ? candidate.opinion : undefined,
     showOnHome:
       typeof candidate.showOnHome === "boolean"
@@ -337,6 +344,8 @@ export function serializeNewsBody(document: NewsBodyDocument) {
     v: 1,
     slug: document.slug,
     author: document.author,
+    volanta: document.volanta,
+    sources: document.sources,
     opinion: document.opinion,
     showOnHome: document.showOnHome,
     showInSection: document.showInSection,

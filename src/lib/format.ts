@@ -86,14 +86,18 @@ export function getInitials(name: string) {
     .join("");
 }
 
-export function getReadingTime(body: string) {
+export function getReadingMinutes(body: string) {
   const words = getArticlePlainText(body)
     .replace(/\s+/g, " ")
     .trim()
     .split(" ")
     .filter(Boolean).length;
-  const minutes = Math.max(1, Math.ceil(words / 200));
-  return `${minutes} min de lectura`;
+
+  return Math.max(1, Math.ceil(words / 200));
+}
+
+export function getReadingTime(body: string) {
+  return `${getReadingMinutes(body)} min de lectura`;
 }
 
 export function getParagraphs(body: string) {

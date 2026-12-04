@@ -26,11 +26,11 @@ const FOOTER_COLUMNS: {
   {
     title: "Institucional",
     links: [
-      { label: "Quiénes somos", href: "#" },
-      { label: "Nuestro equipo", href: "#" },
-      { label: "Trabajá con nosotros", href: "#" },
-      { label: "Publicidad", href: "#" },
-      { label: "Contacto", href: "mailto:redaccion@celiad.com.ar" },
+      { label: "Quiénes somos", href: "/quienes-somos" },
+      { label: "Nuestro equipo", href: "/equipo" },
+      { label: "Trabajá con nosotros", href: "/trabaja-con-nosotros" },
+      { label: "Publicidad", href: "/publicidad" },
+      { label: "Contacto", href: "/contacto" },
     ],
   },
   {
@@ -95,7 +95,6 @@ const SOCIAL_ITEMS = [
     href: SOCIAL_LINKS.instagram,
     Icon: InstagramIcon,
   },
-  { label: "Celiad en YouTube", href: SOCIAL_LINKS.youtube, Icon: YouTubeIcon },
 ];
 
 export function SiteFooter() {
@@ -146,6 +145,20 @@ export function SiteFooter() {
                   <Icon />
                 </a>
               ))}
+              <span
+                aria-disabled="true"
+                title="Próximamente"
+                className="group relative flex h-8 w-8 cursor-not-allowed items-center justify-center border border-white/10 text-white/25"
+              >
+                <YouTubeIcon />
+                <span className="sr-only">YouTube: próximamente</span>
+                <span
+                  role="tooltip"
+                  className="pointer-events-none absolute -top-8 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap border border-white/15 bg-navy px-2 py-1 text-[9px] font-bold uppercase tracking-[0.1em] text-white/80 opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+                >
+                  Próximamente
+                </span>
+              </span>
             </div>
           </div>
 
@@ -195,8 +208,22 @@ export function SiteFooter() {
                   redaccion@celiad.com.ar
                 </a>
               </li>
-              <li>Av. Corrientes 1234</li>
-              <li>Ciudad de Buenos Aires</li>
+              <li>
+                <Link
+                  href="/contacto"
+                  className="transition-colors hover:text-white"
+                >
+                  Formulario de contacto
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/publicidad"
+                  className="transition-colors hover:text-white"
+                >
+                  Consultas comerciales
+                </Link>
+              </li>
             </ul>
           </div>
         </div>
@@ -204,12 +231,18 @@ export function SiteFooter() {
         <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-5 text-[11px] text-white/40 sm:flex-row sm:items-center sm:justify-between">
           <p>© Celiad. Todos los derechos reservados.</p>
           <div className="flex items-center gap-4">
-            <a href="#" className="transition-colors hover:text-white/75">
+            <Link
+              href="/terminos-y-condiciones"
+              className="transition-colors hover:text-white/75"
+            >
               Términos y condiciones
-            </a>
-            <a href="#" className="transition-colors hover:text-white/75">
+            </Link>
+            <Link
+              href="/privacidad"
+              className="transition-colors hover:text-white/75"
+            >
               Privacidad
-            </a>
+            </Link>
             <span className="hidden items-center gap-1.5 sm:flex">
               Hecho en Buenos Aires
               <span

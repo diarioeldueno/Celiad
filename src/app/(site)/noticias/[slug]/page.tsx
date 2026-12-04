@@ -7,14 +7,17 @@ import { NewsBody } from "@/components/news-body";
 import { NewsCard } from "@/components/news-card";
 import { NewsImage } from "@/components/news-image";
 import { NewsletterForm } from "@/components/newsletter-form";
+import { ShareBar } from "@/components/share-bar";
 import { getCategoryHref } from "@/lib/categories";
 import {
   formatArticleDate,
   getInitials,
-  getReadingTime,
+  getReadingMinutes,
 } from "@/lib/format";
 import { getPublicNews, isBreakingActive } from "@/lib/news";
+import { sourceDisplayTitle, sourceHost } from "@/lib/news-sources";
 import type { NewsArticle } from "@/lib/news-types";
+import { absoluteUrl } from "@/lib/site-url";
 
 type ArticlePageProps = {
   params: Promise<{ slug: string }>;
@@ -194,7 +197,17 @@ async function ArticleContent({ params }: ArticlePageProps) {
           )}
         </div>
 
-        <h1 className="mt-4 font-serif text-4xl font-bold leading-[1.06] tracking-[-0.025em] text-ink sm:text-5xl">
+        {article.volanta && (
+          <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.2em] text-brand">
+            {article.volanta}
+          </p>
+        )}
+
+        <h1
+          className={`${
+            article.volanta ? "mt-2" : "mt-4"
+          } font-serif text-4xl font-bold leading-[1.06] tracking-[-0.025em] text-ink sm:text-5xl`}
+        >
           {article.title}
         </h1>
 
@@ -212,7 +225,14 @@ async function ArticleContent({ params }: ArticlePageProps) {
             {formatArticleDate(article.publishedAt)}
           </time>
           <span aria-hidden="true" className="hidden h-1 w-1 rounded-full bg-zinc-300 sm:block" />
-          <span>{getReadingTime(article.body)}</span>
+          <span>Lectura: {getReadingMinutes(article.body)} min</span>
+        </div>
+
+        <div className="mt-4">
+          <ShareBar
+            url={absoluteUrl(`/noticias/${article.slug}`)}
+            title={article.title}
+          />
         </div>
 
         <figure className="mt-6">
@@ -236,6 +256,43 @@ async function ArticleContent({ params }: ArticlePageProps) {
         <div className="mt-8">
           <NewsBody body={article.body} />
         </div>
+
+        {article.sources.length > 0 && (
+          <section
+            aria-labelledby="fuentes-nota"
+            className="mt-9 border-t-2 border-ink pt-5"
+          >
+            <h2
+              id="fuentes-nota"
+              className="font-serif text-xl font-bold tracking-tight text-ink"
+            >
+              Fuentes
+            </h2>
+            <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+              Enlaces consultados para esta nota.
+            </p>
+            <ul className="mt-4 space-y-3">
+              {article.sources.map((source) => (
+                <li
+                  key={source.url}
+                  className="border-l-2 border-brand pl-3"
+                >
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="break-words text-sm font-semibold leading-relaxed text-ink underline decoration-rule underline-offset-4 transition-colors hover:text-brand hover:decoration-brand"
+                  >
+                    {sourceDisplayTitle(source)}
+                  </a>
+                  <p className="mt-0.5 break-all text-[11px] text-zinc-500">
+                    {sourceHost(source.url)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <div className="mt-10 border-t-2 border-ink pt-5">
           <div className="flex items-start gap-4">

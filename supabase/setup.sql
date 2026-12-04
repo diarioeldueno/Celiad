@@ -42,6 +42,49 @@ grant select, insert, update, delete on table public.suscriptores to service_rol
 create unique index if not exists suscriptores_email_unique
   on public.suscriptores (lower(email));
 
+-- ---------------------------------------------------------------------------
+-- Fuentes IA: memoria de enlaces usados por la redacción
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.fuentes_ia (
+  id uuid primary key default gen_random_uuid(),
+  url text not null,
+  titulo text not null default '',
+  categoria text not null default 'Sin categoría',
+  etiquetas text[] not null default '{}',
+  creado_en timestamptz not null default now(),
+  actualizado_en timestamptz not null default now()
+);
+
+create unique index if not exists fuentes_ia_url_unique
+  on public.fuentes_ia (url);
+
+alter table public.fuentes_ia enable row level security;
+
+revoke all on table public.fuentes_ia from anon, authenticated;
+grant select, insert, update, delete on table public.fuentes_ia to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Contactos: mensajes del formulario público, solo visibles desde el panel
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.contactos (
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null,
+  email text not null,
+  asunto text not null,
+  mensaje text not null,
+  creado_en timestamptz not null default now()
+);
+
+create index if not exists contactos_creado_en_idx
+  on public.contactos (creado_en desc);
+
+alter table public.contactos enable row level security;
+
+revoke all on table public.contactos from anon, authenticated;
+grant select, insert, update, delete on table public.contactos to service_role;
+
 -- Secuencias (por si las tablas usan id numérico con identity/serial).
 grant usage, select on all sequences in schema public to service_role;
 

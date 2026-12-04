@@ -16,9 +16,15 @@ import {
   serializeNewsBody,
   type NewsBlock,
 } from "@/lib/news-content";
+import {
+  formatSourcesForForm,
+  parseSourceLines,
+  sanitizeSources,
+} from "@/lib/news-sources";
 import type {
   NewsArticle,
   NewsFormState,
+  NewsSource,
   PublicationScope,
 } from "@/lib/news-types";
 
@@ -48,10 +54,12 @@ type NewsFormProps = {
 };
 
 type AiDraft = {
+  volanta?: string;
   titulo: string;
   bajada: string;
   categoria: string;
   cuerpo: string;
+  fuentes?: NewsSource[];
 };
 
 const PUBLICATION_OPTIONS: {
@@ -219,7 +227,11 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
     : [];
 
   const [title, setTitle] = useState(article?.title ?? "");
+  const [volanta, setVolanta] = useState(article?.volanta ?? "");
   const [excerpt, setExcerpt] = useState(article?.excerpt ?? "");
+  const [sources, setSources] = useState(
+    formatSourcesForForm(article?.sources ?? []),
+  );
   const [category, setCategory] = useState(article?.category ?? "Política");
   const [image, setImage] = useState(article?.image ?? IMAGE_OPTIONS[0]);
   const [author, setAuthor] = useState(article?.author ?? "Redacción Celiad");
@@ -246,6 +258,7 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
   );
 
   const [aiInput, setAiInput] = useState("");
+  const [aiSources, setAiSources] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
   const [aiNotice, setAiNotice] = useState("");
@@ -291,7 +304,10 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
       const response = await fetch("/api/admin/redactar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input: trimmed }),
+        body: JSON.stringify({
+          input: trimmed,
+          sources: parseSourceLines(aiSources),
+        }),
       });
 
       const data = (await response.json()) as AiDraft & { error?: string };
@@ -305,7 +321,9 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
       }
 
       setTitle(data.titulo);
+      setVolanta(data.volanta?.trim() ?? "");
       setExcerpt(data.bajada ?? "");
+      setSources(formatSourcesForForm(sanitizeSources(data.fuentes ?? [])));
       setCategory(
         CATEGORY_NAMES.includes(
           data.categoria as (typeof CATEGORY_NAMES)[number],
@@ -316,7 +334,7 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
       const generatedBlocks = plainTextToBlocks(data.cuerpo);
       setBlocks(generatedBlocks.length > 0 ? generatedBlocks : [paragraphBlock("")]);
       setAiNotice(
-        "Borrador generado con subtítulos e imágenes intercaladas. Revisá que las imágenes carguen, ajustá los datos y completá las marcas de color antes de publicar.",
+        "Borrador generado con título, volanta, fuentes, subtítulos e imágenes intercaladas. Revisá que las imágenes carguen, verificá los datos y completá las marcas de color antes de publicar.",
       );
     } catch (error) {
       setAiError(
@@ -356,6 +374,22 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
             placeholder="https://… o contá en pocas líneas qué pasó, quiénes participaron y por qué importa."
             className={`${inputClass} mt-2 leading-relaxed`}
           />
+
+          <label htmlFor="ai-sources" className={`${labelClass} mt-4`}>
+            Fuentes adicionales (opcional)
+          </label>
+          <textarea
+            id="ai-sources"
+            value={aiSources}
+            onChange={(event) => setAiSources(event.target.value)}
+            rows={2}
+            placeholder={"Una URL por línea. También podés escribir Título | https://…"}
+            className={`${inputClass} mt-2 leading-relaxed`}
+          />
+          <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">
+            La IA va a leer estas páginas y solo podrá citar enlaces reales de
+            esta lista o de la memoria de fuentes.
+          </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <button
@@ -422,6 +456,23 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
 
           <div className="mt-5 space-y-5">
             <Field
+              label="Volanta"
+              htmlFor="volanta"
+              hint="Antetítulo de 2 a 5 palabras. Si la dejás vacía, la nota se muestra sin volanta."
+            >
+              <input
+                id="volanta"
+                name="volanta"
+                type="text"
+                maxLength={80}
+                value={volanta}
+                onChange={(event) => setVolanta(event.target.value)}
+                placeholder="Por ejemplo: Reforma fiscal"
+                className={inputClass}
+              />
+            </Field>
+
+            <Field
               label="Título"
               htmlFor="title"
               hint="El título se usa para la portada, la sección y la URL de la nota."
@@ -454,6 +505,22 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
                 onChange={(event) => setExcerpt(event.target.value)}
                 placeholder="Qué pasó y por qué importa"
                 className={inputClass}
+              />
+            </Field>
+
+            <Field
+              label="Fuentes de la nota"
+              htmlFor="sources"
+              hint="Una por línea. Formato: Título | https://… o solo la URL. Se muestran al final de la nota como enlaces clicables."
+            >
+              <textarea
+                id="sources"
+                name="sources"
+                rows={3}
+                value={sources}
+                onChange={(event) => setSources(event.target.value)}
+                placeholder={"Título de la fuente | https://…\nhttps://…"}
+                className={`${inputClass} leading-relaxed`}
               />
             </Field>
           </div>

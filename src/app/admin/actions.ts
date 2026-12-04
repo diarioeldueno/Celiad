@@ -6,6 +6,11 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { isCategoryName } from "@/lib/categories";
 import { fromDateTimeLocalValue } from "@/lib/format";
 import { hasUsefulBody } from "@/lib/news-content";
+import { parseSourceLines } from "@/lib/news-sources";
+import {
+  extractTags,
+  rememberSources,
+} from "@/lib/source-memory";
 import {
   createNews,
   deleteNews,
@@ -15,6 +20,7 @@ import {
 } from "@/lib/news";
 import type {
   NewsFormState,
+  NewsSource,
   PublicationScope,
 } from "@/lib/news-types";
 
@@ -41,6 +47,25 @@ function revalidatePublicSite() {
   revalidatePath("/", "layout");
 }
 
+async function rememberFormSources(
+  sources: NewsSource[],
+  meta: { category: string; title: string; excerpt: string },
+) {
+  if (sources.length === 0) return;
+
+  try {
+    await rememberSources(sources, {
+      category: meta.category,
+      tags: extractTags(`${meta.title} ${meta.excerpt}`),
+    });
+  } catch (error) {
+    console.warn(
+      "[admin] No se pudo guardar la memoria de fuentes.",
+      error instanceof Error ? error.message : error,
+    );
+  }
+}
+
 export async function saveNewsAction(
   prevState: NewsFormState,
   formData: FormData,
@@ -49,11 +74,14 @@ export async function saveNewsAction(
 
   const id = readText(formData, "id");
   const title = readText(formData, "title");
+  const volanta = readText(formData, "volanta");
   const excerpt = readText(formData, "excerpt");
   const category = readText(formData, "category");
   const image = readText(formData, "image");
   const author = readText(formData, "author") || "Redacción Celiad";
   const body = readText(formData, "body");
+  const sourcesText = readText(formData, "sources");
+  const sources = parseSourceLines(sourcesText);
   const publishedAtInput = readText(formData, "publishedAt");
   const featured = formData.get("featured") === "on";
   const sectionFeatured = formData.get("sectionFeatured") === "on";
@@ -63,12 +91,14 @@ export async function saveNewsAction(
 
   const values = {
     title,
+    volanta,
     excerpt,
     category,
     image,
     publishedAt: publishedAtInput,
     author,
     body,
+    sources: sourcesText,
     featured,
     sectionFeatured,
     breaking,
@@ -109,11 +139,13 @@ export async function saveNewsAction(
 
   const input = {
     title,
+    volanta,
     excerpt,
     category,
     image,
     author,
     body,
+    sources,
     publishedAt,
     featured,
     sectionFeatured,
@@ -130,11 +162,13 @@ export async function saveNewsAction(
     }
 
     await updateNews(id, input);
+    await rememberFormSources(sources, { category, title, excerpt });
     revalidatePublicSite();
     redirect("/admin?guardada=actualizada");
   }
 
   await createNews(input);
+  await rememberFormSources(sources, { category, title, excerpt });
   revalidatePublicSite();
   redirect("/admin?guardada=creada");
 }

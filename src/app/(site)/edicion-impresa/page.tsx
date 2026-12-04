@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { InlineMarkup } from "@/components/news-body";
+import { InlineMarkup } from "@/components/inline-markup";
 import { NewsImage } from "@/components/news-image";
 import { PrintButton } from "@/components/print-button";
 import {
   formatArticleDate,
   formatLongDate,
-  getReadingTime,
+  formatShortDate,
+  getReadingMinutes,
 } from "@/lib/format";
 import { getArticleParagraphs } from "@/lib/news-content";
 import { getPublicNewsArticles, isBreakingActive } from "@/lib/news";
@@ -16,22 +17,53 @@ import { getPublicNewsArticles, isBreakingActive } from "@/lib/news";
 export const metadata: Metadata = {
   title: "Edición impresa",
   description:
-    "La portada de Celiad en formato de edición impresa, lista para leer o imprimir.",
+    "La portada de Celiad en formato de diario de papel, lista para leer o imprimir.",
 };
+
+const EDITION_BASE = new Date("2024-01-01T00:00:00-03:00");
+const COVER_PRICE = "$ 1.500";
+
+function getEditionNumber(date: Date) {
+  const days = Math.floor(
+    (date.getTime() - EDITION_BASE.getTime()) / (24 * 60 * 60 * 1000),
+  );
+  return Math.max(1, days + 1);
+}
 
 function EditionSkeleton() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-      <div className="h-28 w-full animate-pulse bg-rule" />
-      <div className="mt-8 grid gap-8 lg:grid-cols-2">
-        <div className="space-y-4">
-          <div className="h-12 w-full animate-pulse rounded-sm bg-rule" />
-          <div className="h-12 w-3/4 animate-pulse rounded-sm bg-rule" />
+      <div className="h-32 w-full animate-pulse bg-rule" />
+      <div className="mt-8 grid gap-8 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-7">
+          <div className="h-5 w-24 animate-pulse rounded-sm bg-rule" />
+          <div className="h-14 w-full animate-pulse rounded-sm bg-rule" />
+          <div className="h-14 w-4/5 animate-pulse rounded-sm bg-rule" />
           <div className="h-5 w-full animate-pulse rounded-sm bg-rule" />
+          <div className="h-5 w-2/3 animate-pulse rounded-sm bg-rule" />
         </div>
-        <div className="aspect-[16/10] animate-pulse bg-rule" />
+        <div className="aspect-[4/3] animate-pulse bg-rule lg:col-span-5" />
       </div>
     </div>
+  );
+}
+
+function ArticleLink({
+  slug,
+  children,
+  className = "",
+}: {
+  slug: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <Link
+      href={`/noticias/${slug}`}
+      className={`transition-colors hover:text-brand ${className}`}
+    >
+      {children}
+    </Link>
   );
 }
 
@@ -64,13 +96,23 @@ async function PrintEditionContent() {
     );
   }
 
-  const rest = news
-    .filter((article) => article.id !== main.id)
-    .slice(0, 8);
-  const mainParagraphs = getArticleParagraphs(main.body).slice(0, 2);
+  const now = new Date();
+  const editionNumber = new Intl.NumberFormat("es-AR").format(
+    getEditionNumber(now),
+  );
+  const year = new Intl.DateTimeFormat("es-AR", {
+    year: "numeric",
+    timeZone: "America/Argentina/Buenos_Aires",
+  }).format(now);
+  const rest = news.filter((article) => article.id !== main.id);
+  const secondary = rest[0] ?? null;
+  const briefs = rest.slice(1, 5);
+  const bottom = rest.slice(5, 8);
+  const mainParagraphs = getArticleParagraphs(main.body).slice(0, 3);
+  const volanta = main.volanta?.trim() || main.category;
 
   return (
-    <div className="print-edition mx-auto w-full max-w-6xl px-4 py-7 sm:px-6">
+    <div className="print-edition mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
       <div className="print-hidden flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-4">
         <Link
           href="/"
@@ -86,139 +128,207 @@ async function PrintEditionContent() {
         </Link>
         <div className="flex items-center gap-3">
           <span className="hidden text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400 sm:inline">
-            Generada con las noticias públicas más recientes
+            Tapa generada con las noticias públicas más recientes
           </span>
           <PrintButton />
         </div>
       </div>
 
-      <header className="mt-6 border-y-4 border-ink py-5 text-center">
-        <p className="text-[9px] font-bold uppercase tracking-[0.3em] text-brand">
-          Edición impresa
-        </p>
-        <p className="mt-1 font-serif text-6xl font-black leading-none tracking-[-0.06em] text-ink sm:text-7xl">
-          CELIAD<span className="text-brand">.</span>
-        </p>
-        <div className="mt-3 flex flex-col items-center justify-center gap-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500 sm:flex-row sm:gap-4">
-          <span>Buenos Aires, Argentina</span>
-          <span aria-hidden="true" className="hidden sm:inline">
-            ·
+      <header className="mt-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-ink pb-2 text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-600">
+          <span>
+            Año {year} · Edición N.º {editionNumber}
           </span>
-          <time dateTime={main.publishedAt}>
-            {formatLongDate(main.publishedAt)}
+          <time dateTime={now.toISOString()} className="order-last w-full text-center sm:order-none sm:w-auto">
+            {formatLongDate(now)}
           </time>
+          <span>Precio de tapa {COVER_PRICE}</span>
+        </div>
+
+        <div className="border-b-4 border-ink py-3 text-center">
+          <p className="text-[9px] font-bold uppercase tracking-[0.32em] text-brand">
+            Diario de actualidad · Buenos Aires, Argentina
+          </p>
+          <p className="mt-1 font-serif text-6xl font-black leading-none tracking-[-0.06em] text-ink sm:text-7xl">
+            CELIAD<span className="text-brand">.</span>
+          </p>
+          <p className="mt-2 font-serif text-sm italic tracking-wide text-zinc-600 sm:text-base">
+            Periodismo para leer el país
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-ink py-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">
+          <span className="text-brand">{main.category}</span>
+          <span>Edición de hoy</span>
+          <span>celiad.com.ar</span>
         </div>
       </header>
 
-      <article className="grid gap-8 border-b-2 border-ink py-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="bg-brand px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white">
-              {main.category}
-            </span>
-            {isBreakingActive(main) && (
-              <span className="bg-navy px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white">
-                Último momento
-              </span>
-            )}
-          </div>
+      <section
+        aria-label="Tapa de la edición"
+        className="grid border-b-2 border-ink lg:grid-cols-12"
+      >
+        <article className="py-7 lg:col-span-7 lg:border-r lg:border-ink/25 lg:pr-7">
+          <p className="border-l-4 border-brand pl-2 text-[10px] font-bold uppercase tracking-[0.18em] text-brand">
+            {volanta}
+          </p>
 
-          <h1 className="mt-4 font-serif text-4xl font-bold leading-[1.02] tracking-[-0.03em] text-ink sm:text-5xl">
-            <Link
-              href={`/noticias/${main.slug}`}
-              className="transition-colors hover:text-brand"
-            >
-              {main.title}
-            </Link>
+          <h1 className="mt-3 font-serif text-4xl font-bold leading-[1.02] tracking-[-0.03em] text-ink sm:text-5xl lg:text-[3.35rem]">
+            <ArticleLink slug={main.slug}>{main.title}</ArticleLink>
           </h1>
 
-          <p className="mt-4 text-lg leading-relaxed text-zinc-600">
+          <p className="mt-4 border-y border-ink/20 py-3 font-serif text-lg leading-snug text-zinc-700 sm:text-xl">
             {main.excerpt}
           </p>
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-y border-rule py-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-zinc-500">
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-zinc-500">
             <span className="text-ink">Por {main.author}</span>
             <span aria-hidden="true">·</span>
             <time dateTime={main.publishedAt}>
               {formatArticleDate(main.publishedAt)}
             </time>
             <span aria-hidden="true">·</span>
-            <span>{getReadingTime(main.body)}</span>
+            <span>Lectura: {getReadingMinutes(main.body)} min</span>
+            {isBreakingActive(main) && (
+              <span className="bg-navy px-2 py-0.5 text-white">
+                Último momento
+              </span>
+            )}
           </div>
 
           <div className="mt-5 space-y-4">
-            {mainParagraphs.map((paragraph, index) => (
-              <p
-                key={`${main.id}-${index}`}
-                className={
-                  index === 0
-                    ? "text-base leading-7 text-zinc-800 first-letter:float-left first-letter:mr-2 first-letter:font-serif first-letter:text-5xl first-letter:font-bold first-letter:leading-[0.8] first-letter:text-brand"
-                    : "text-sm leading-7 text-zinc-700"
-                }
-              >
-                <InlineMarkup text={paragraph} />
-              </p>
-            ))}
-          </div>        </div>
+            {mainParagraphs.length > 0 ? (
+              mainParagraphs.map((paragraph, index) => (
+                <p
+                  key={`${main.id}-${index}`}
+                  className={
+                    index === 0
+                      ? "text-base leading-7 text-zinc-800 first-letter:float-left first-letter:mr-2 first-letter:mt-1 first-letter:font-serif first-letter:text-5xl first-letter:font-bold first-letter:leading-[0.8] first-letter:text-brand"
+                      : "text-sm leading-7 text-zinc-700"
+                  }
+                >
+                  <InlineMarkup text={paragraph} />
+                </p>
+              ))
+            ) : (
+              <p className="text-sm leading-7 text-zinc-700">{main.excerpt}</p>
+            )}
+          </div>
 
-        <figure className="print-break-inside-avoid">
-          <Link
-            href={`/noticias/${main.slug}`}
-            className="relative block aspect-[4/3] overflow-hidden bg-zinc-200"
-          >
-            <NewsImage
-              src={main.image}
-              alt={main.title}
-              preload
-              sizes="(min-width: 1024px) 480px, 100vw"
-              className="object-cover"
-            />
-          </Link>
-          <figcaption className="mt-2 flex items-start justify-between gap-4 text-[10px] leading-relaxed text-zinc-500">
-            <span>Imagen ilustrativa de la edición.</span>
-            <span className="shrink-0 uppercase tracking-[0.12em]">
-              Foto: Celiad
-            </span>
-          </figcaption>
-        </figure>
-      </article>
+          <p className="mt-5 text-right text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+            <ArticleLink slug={main.slug}>La nota completa, en celiad.com.ar →</ArticleLink>
+          </p>
+        </article>
 
-      {rest.length > 0 && (
-        <section aria-labelledby="mas-en-la-edicion" className="pt-6">
-          <div className="flex items-baseline justify-between gap-4 border-b border-ink pb-2">
-            <h2
-              id="mas-en-la-edicion"
-              className="font-serif text-2xl font-bold tracking-tight"
+        <div className="py-7 lg:col-span-5 lg:pl-7">
+          <figure className="print-break-inside-avoid">
+            <Link
+              href={`/noticias/${main.slug}`}
+              className="relative block aspect-[4/3] overflow-hidden bg-zinc-200"
             >
-              Más en esta edición
+              <NewsImage
+                src={main.image}
+                alt={main.title}
+                preload
+                sizes="(min-width: 1024px) 420px, 100vw"
+                className="object-cover"
+              />
+            </Link>
+            <figcaption className="mt-2 flex flex-col gap-1 border-b border-ink/20 pb-3 text-[10px] leading-relaxed text-zinc-500 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+              <span>{main.volanta || "Imagen ilustrativa de la nota."}</span>
+              <span className="shrink-0 uppercase tracking-[0.12em]">
+                Foto: Celiad
+              </span>
+            </figcaption>
+          </figure>
+
+          {secondary && (
+            <article className="mt-5 border-b border-ink/20 pb-5">
+              <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-brand">
+                Segunda lectura
+              </p>
+              <h2 className="mt-1 font-serif text-2xl font-bold leading-tight tracking-[-0.01em] text-ink">
+                <ArticleLink slug={secondary.slug}>{secondary.title}</ArticleLink>
+              </h2>
+              <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-zinc-600">
+                {secondary.excerpt}
+              </p>
+              <p className="mt-2 text-[9px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
+                Por {secondary.author} · {formatShortDate(secondary.publishedAt)}
+              </p>
+            </article>
+          )}
+
+          {briefs.length > 0 && (
+            <section aria-labelledby="sumario-edicion" className="mt-5">
+              <div className="flex items-baseline justify-between gap-3 border-b-2 border-ink pb-1">
+                <h2
+                  id="sumario-edicion"
+                  className="font-serif text-lg font-bold uppercase tracking-[0.08em] text-ink"
+                >
+                  Sumario
+                </h2>
+                <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+                  En esta edición
+                </span>
+              </div>
+              <ul className="divide-y divide-rule">
+                {briefs.map((article, index) => (
+                  <li key={article.id} className="flex gap-3 py-2.5">
+                    <span className="font-serif text-lg font-bold leading-none text-brand">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="font-serif text-base font-bold leading-snug text-ink">
+                        <ArticleLink slug={article.slug}>{article.title}</ArticleLink>
+                      </h3>
+                      <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
+                        {article.category}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </section>
+
+      {bottom.length > 0 && (
+        <section aria-labelledby="otras-notas-edicion" className="py-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-3 border-b-2 border-ink pb-2">
+            <h2
+              id="otras-notas-edicion"
+              className="font-serif text-2xl font-bold tracking-tight text-ink"
+            >
+              Otras notas de la edición
             </h2>
-            <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-400">
-              {rest.length} {rest.length === 1 ? "nota" : "notas"}
+            <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+              {bottom.length} {bottom.length === 1 ? "nota" : "notas"}
             </span>
           </div>
 
-          <div className="mt-6 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-            {rest.map((article) => (
+          <div className="grid gap-0 sm:grid-cols-2 lg:grid-cols-3">
+            {bottom.map((article, index) => (
               <article
                 key={article.id}
-                className="print-break-inside-avoid border-t border-rule pt-4"
+                className={`print-break-inside-avoid border-t border-ink/20 py-4 ${
+                  index > 0
+                    ? "sm:border-l sm:border-ink/20 sm:pl-5"
+                    : ""
+                }`}
               >
                 <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-brand">
-                  {article.category}
+                  {article.volanta || article.category}
                 </p>
-                <h3 className="mt-1.5 font-serif text-xl font-bold leading-tight tracking-[-0.01em]">
-                  <Link
-                    href={`/noticias/${article.slug}`}
-                    className="transition-colors hover:text-brand"
-                  >
-                    {article.title}
-                  </Link>
+                <h3 className="mt-1 font-serif text-xl font-bold leading-tight tracking-[-0.01em] text-ink">
+                  <ArticleLink slug={article.slug}>{article.title}</ArticleLink>
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+                <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-zinc-600">
                   {article.excerpt}
                 </p>
                 <p className="mt-3 text-[9px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
-                  Por {article.author} · {formatArticleDate(article.publishedAt)}
+                  Por {article.author} · {formatShortDate(article.publishedAt)}
                 </p>
               </article>
             ))}
@@ -226,10 +336,11 @@ async function PrintEditionContent() {
         </section>
       )}
 
-      <div className="mt-8 border-t-2 border-ink pt-3 text-center text-[9px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
-        Celiad · Periodismo para leer el país · Edición generada el{" "}
-        {formatLongDate(new Date())}
-      </div>
+      <footer className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t-2 border-ink pt-2 text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">
+        <span>Celiad · Edición impresa</span>
+        <span>Periodismo para leer el país</span>
+        <span>Precio de tapa {COVER_PRICE}</span>
+      </footer>
 
       <p className="print-hidden mt-5 text-center text-[11px] leading-relaxed text-zinc-400">
         Esta portada se arma automáticamente con las notas visibles más

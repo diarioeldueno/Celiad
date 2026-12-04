@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { NewsCard } from "@/components/news-card";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { NewsImage } from "@/components/news-image";
+import { QuienJuegaHoy } from "@/components/quien-juega-hoy";
 import { getCategoryHref } from "@/lib/categories";
 import {
   formatArticleDate,
@@ -313,6 +314,24 @@ async function HomeContent() {
   );
 }
 
+function AgendaSkeleton() {
+  return (
+    <section className="mx-auto w-full max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
+      <div className="border-t-2 border-ink pt-5">
+        <div className="h-10 w-64 animate-pulse rounded-sm bg-rule" />
+        <div className="mt-5 grid gap-3 md:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-36 animate-pulse border border-rule bg-white"
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function OpinionSkeleton() {
   return (
     <section className="mt-16 bg-sand">
@@ -449,6 +468,9 @@ export default function Home() {
     <>
       <Suspense fallback={<HomeSkeleton />}>
         <HomeContent />
+      </Suspense>
+      <Suspense fallback={<AgendaSkeleton />}>
+        <QuienJuegaHoy />
       </Suspense>
       <Suspense fallback={<OpinionSkeleton />}>
         <OpinionSection />

@@ -8,6 +8,7 @@ import {
   slugify,
   type NewsBlock,
 } from "./news-content";
+import { sanitizeSources } from "./news-sources";
 import type { NewsArticle, NewsInput } from "./news-types";
 import {
   getSupabaseReadClient,
@@ -21,6 +22,7 @@ const NEWS_FILE = path.join(DATA_DIR, "news.json");
 const NEWS_COLUMNS =
   "id,titulo,bajada,categoria,imagen,cuerpo,destacada,ultimo_momento,creada_en";
 const BREAKING_WINDOW_MS = 24 * 60 * 60 * 1000;
+const PUBLIC_NEWS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 let localWriteQueue: Promise<void> = Promise.resolve();
 let supabaseReadBlockedUntil = 0;
@@ -82,11 +84,13 @@ function rowToArticle(row: NoticiaRow): NewsArticle {
       parsed.document.slug?.trim() ||
       slugify(row.titulo || "noticia"),
     title: row.titulo?.trim() || "Sin título",
+    volanta: parsed.document.volanta?.trim() || "",
     excerpt: row.bajada?.trim() || "",
     category: row.categoria?.trim() || "Sociedad",
     image: row.imagen?.trim() || "/images/hero-congreso.jpg",
     publishedAt,
     body,
+    sources: sanitizeSources(parsed.document.sources),
     author: parsed.document.author?.trim() || "Redacción Celiad",
     featured: Boolean(row.destacada),
     sectionFeatured: Boolean(parsed.document.sectionFeatured),
@@ -107,6 +111,8 @@ async function readLocalNews() {
 
     return news.map((article) => ({
       ...article,
+      volanta: typeof article.volanta === "string" ? article.volanta : "",
+      sources: sanitizeSources(article.sources),
       sectionFeatured: Boolean(article.sectionFeatured),
       opinion: Boolean(article.opinion),
       // Las notas creadas antes de existir estos campos se consideran visibles.
@@ -159,6 +165,8 @@ function toSupabaseRow(
     v: 1,
     slug: options.slug,
     author: input.author,
+    volanta: input.volanta?.trim() || "",
+    sources: sanitizeSources(input.sources),
     opinion: input.opinion,
     showOnHome: input.showOnHome !== false,
     showInSection: input.showInSection !== false,
@@ -304,6 +312,17 @@ export function isBreakingActive(
   return age >= 0 && age <= BREAKING_WINDOW_MS;
 }
 
+/**
+ * Las notas dejan de listarse en portada, secciones y sitemap después de una
+ * semana. El registro no se borra: sigue disponible en /admin y en su URL.
+ */
+export function isArticleRecent(article: NewsArticle, now = Date.now()) {
+  const publishedAt = new Date(article.publishedAt).getTime();
+  if (!Number.isFinite(publishedAt)) return false;
+
+  return now - publishedAt <= PUBLIC_NEWS_WINDOW_MS;
+}
+
 async function readSupabaseNews() {
   const client = getSupabaseReadClient();
   if (!client) return null;
@@ -347,9 +366,19 @@ export async function getPublicNews() {
   return (await getNews()).filter(isArticlePublic);
 }
 
-/** Noticias públicas, sin las columnas de opinión. */
+/** Noticias públicas, sin las columnas de opinión y vigentes en los listados. */
 export async function getPublicNewsArticles() {
-  return (await getPublicNews()).filter((article) => !article.opinion);
+  return (await getPublicNews()).filter(
+    (article) => !article.opinion && isArticleRecent(article),
+  );
+}
+
+/**
+ * Notas públicas que todavía entran en portada, secciones, opinión y sitemap.
+ * El detalle de una nota vieja sigue funcionando por su URL directa.
+ */
+export async function getRecentPublicNews() {
+  return (await getPublicNews()).filter((article) => isArticleRecent(article));
 }
 
 export async function getOpinionNews(
@@ -358,7 +387,9 @@ export async function getOpinionNews(
 ) {
   const opinions = (await getPublicNews()).filter(
     (article) =>
-      article.opinion && (!options.homeOnly || article.showOnHome),
+      article.opinion &&
+      isArticleRecent(article) &&
+      (!options.homeOnly || article.showOnHome),
   );
 
   return typeof limit === "number" ? opinions.slice(0, limit) : opinions;
@@ -456,6 +487,7 @@ export async function createNews(input: NewsInput) {
       id: randomUUID(),
       slug: uniqueSlug(slugify(input.title), new Set(news.map((item) => item.slug)), randomUUID()),
       title: input.title,
+      volanta: input.volanta?.trim() || "",
       excerpt: input.excerpt,
       category: input.category,
       image: input.image,
@@ -463,6 +495,8 @@ export async function createNews(input: NewsInput) {
       body: serializeNewsBody({
         v: 1,
         author: input.author,
+        volanta: input.volanta?.trim() || "",
+        sources: sanitizeSources(input.sources),
         opinion: input.opinion,
         showOnHome: input.showOnHome !== false,
         showInSection: input.showInSection !== false,
@@ -470,6 +504,7 @@ export async function createNews(input: NewsInput) {
         updatedAt: now,
         blocks: parseNewsBody(input.body).document.blocks,
       }),
+      sources: sanitizeSources(input.sources),
       author: input.author,
       featured: input.opinion ? false : input.featured,
       sectionFeatured: input.opinion ? false : input.sectionFeatured,
@@ -514,6 +549,8 @@ export async function updateNews(id: string, input: NewsInput) {
       v: 1,
       slug: existing.slug,
       author: input.author,
+      volanta: input.volanta?.trim() || "",
+      sources: sanitizeSources(input.sources),
       opinion: input.opinion,
       showOnHome: input.showOnHome !== false,
       showInSection: input.showInSection !== false,
@@ -564,6 +601,8 @@ export async function updateNews(id: string, input: NewsInput) {
       v: 1,
       slug: article.slug,
       author: input.author,
+      volanta: input.volanta?.trim() || "",
+      sources: sanitizeSources(input.sources),
       opinion: input.opinion,
       showOnHome: input.showOnHome !== false,
       showInSection: input.showInSection !== false,
@@ -580,11 +619,13 @@ export async function updateNews(id: string, input: NewsInput) {
     }
 
     article.title = input.title;
+    article.volanta = input.volanta?.trim() || "";
     article.excerpt = input.excerpt;
     article.category = input.category;
     article.image = input.image;
     article.publishedAt = input.publishedAt;
     article.body = body;
+    article.sources = sanitizeSources(input.sources);
     article.author = input.author;
     article.featured = input.opinion ? false : input.featured;
     article.sectionFeatured = input.opinion ? false : input.sectionFeatured;

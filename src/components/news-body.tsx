@@ -1,69 +1,16 @@
-import Link from "next/link";
-import { NewsImage } from "@/components/news-image";
+import { InlineMarkup } from "@/components/inline-markup";
+import { NewsInlineFigure } from "@/components/news-inline-figure";
 import {
   parseNewsBody,
-  tokenizeInlineMarkup,
   type NewsBlock,
 } from "@/lib/news-content";
+
+export { InlineMarkup } from "@/components/inline-markup";
 
 type NewsBodyProps = {
   body: string;
   variant?: "article" | "print";
 };
-
-/**
- * Marcas disponibles en el cuerpo:
- * **texto** (rojo del diario), __texto__ (azul marino), ==texto==
- * (resaltado) y [texto](url) (enlace).
- */
-export function InlineMarkup({ text }: { text: string }) {
-  const tokens = tokenizeInlineMarkup(text);
-
-  return (
-    <>
-      {tokens.map((token, index) => {
-        switch (token.type) {
-          case "strong-brand":
-            return (
-              <strong key={index} className="font-bold text-brand">
-                {token.text}
-              </strong>
-            );
-          case "strong-navy":
-            return (
-              <strong key={index} className="font-bold text-navy">
-                {token.text}
-              </strong>
-            );
-          case "highlight":
-            return (
-              <mark
-                key={index}
-                className="bg-sand px-0.5 text-ink decoration-brand/40 decoration-2 underline-offset-4"
-              >
-                {token.text}
-              </mark>
-            );
-          case "link":
-            return (
-              <Link
-                key={index}
-                href={token.href}
-                className="font-semibold text-brand underline decoration-brand/30 underline-offset-4 transition-colors hover:decoration-brand"
-                {...(/^https?:\/\//i.test(token.href)
-                  ? { target: "_blank", rel: "noopener noreferrer" }
-                  : {})}
-              >
-                {token.text}
-              </Link>
-            );
-          default:
-            return <span key={index}>{token.text}</span>;
-        }
-      })}
-    </>
-  );
-}
 
 const SIZE_CLASSES: Record<string, string> = {
   full: "my-8",
@@ -81,31 +28,17 @@ function BlockImage({
   const size = SIZE_CLASSES[block.size] ?? SIZE_CLASSES.full;
 
   return (
-    <figure className={`${size} overflow-hidden border border-rule bg-white`}>
-      <div className="relative aspect-[16/10] overflow-hidden bg-sand">
-        <NewsImage
-          src={block.src}
-          alt={block.alt || block.caption || "Imagen de la nota"}
-          sizes={
-            variant === "print"
-              ? "(min-width: 1024px) 640px, 100vw"
-              : "(min-width: 1024px) 760px, 100vw"
-          }
-          className="object-cover"
-        />
-      </div>
-      {block.caption ? (
-        <figcaption className="flex gap-2 border-t border-rule px-4 py-3 text-xs leading-relaxed text-zinc-500">
-          <span
-            aria-hidden="true"
-            className="mt-1.5 h-3 w-0.5 shrink-0 bg-brand"
-          />
-          <span>
-            <InlineMarkup text={block.caption} />
-          </span>
-        </figcaption>
-      ) : null}
-    </figure>
+    <NewsInlineFigure
+      src={block.src}
+      alt={block.alt || block.caption || "Imagen de la nota"}
+      caption={block.caption}
+      sizes={
+        variant === "print"
+          ? "(min-width: 1024px) 640px, 100vw"
+          : "(min-width: 1024px) 760px, 100vw"
+      }
+      className={`${size} overflow-hidden border border-rule bg-white`}
+    />
   );
 }
 

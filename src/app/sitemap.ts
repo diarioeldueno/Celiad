@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { CATEGORIES } from "@/lib/categories";
-import { getPublicNews } from "@/lib/news";
+import { getRecentPublicNews } from "@/lib/news";
 import { absoluteUrl } from "@/lib/site-url";
 
 function validDate(value: string | undefined, fallback: Date) {
@@ -13,13 +13,13 @@ function validDate(value: string | undefined, fallback: Date) {
 
 /**
  * El sitemap se arma en cada request para que las notas nuevas aparezcan sin
- * esperar un redeploy. getPublicNews usa Supabase cuando está configurado y
- * cae al respaldo local si todavía no hay credenciales.
+ * esperar un redeploy. getRecentPublicNews usa Supabase cuando está configurado
+ * y cae al respaldo local si todavía no hay credenciales.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
 
-  const articles = await getPublicNews();
+  const articles = await getRecentPublicNews();
   const now = new Date();
   const latest = articles[0];
   const latestDate = validDate(latest?.updatedAt ?? latest?.publishedAt, now);
@@ -64,6 +64,48 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: latestDate,
       changeFrequency: "daily",
       priority: 0.5,
+    },
+    {
+      url: absoluteUrl("/quienes-somos"),
+      lastModified: latestDate,
+      changeFrequency: "monthly",
+      priority: 0.4,
+    },
+    {
+      url: absoluteUrl("/equipo"),
+      lastModified: latestDate,
+      changeFrequency: "monthly",
+      priority: 0.3,
+    },
+    {
+      url: absoluteUrl("/trabaja-con-nosotros"),
+      lastModified: latestDate,
+      changeFrequency: "weekly",
+      priority: 0.3,
+    },
+    {
+      url: absoluteUrl("/publicidad"),
+      lastModified: latestDate,
+      changeFrequency: "monthly",
+      priority: 0.3,
+    },
+    {
+      url: absoluteUrl("/contacto"),
+      lastModified: latestDate,
+      changeFrequency: "monthly",
+      priority: 0.4,
+    },
+    {
+      url: absoluteUrl("/terminos-y-condiciones"),
+      lastModified: latestDate,
+      changeFrequency: "yearly",
+      priority: 0.2,
+    },
+    {
+      url: absoluteUrl("/privacidad"),
+      lastModified: latestDate,
+      changeFrequency: "yearly",
+      priority: 0.2,
     },
   ];
 
