@@ -17,6 +17,66 @@
       "hitos"
     ],
     "createdAt": "2026-12-04T02:01:21.389Z",
-    "updatedAt": "2026-12-04T02:03:22.767Z"
+    "updatedAt": "2026-12-05T02:21:15.682Z"
+  },
+  {
+    "id": "24cf2068-d587-4fc4-81d6-ee677f026b72",
+    "url": "https://es.wikipedia.org/wiki/4_de_diciembre",
+    "title": "Efemérides del 4 de diciembre - Wikipedia",
+    "category": "Informes especiales",
+    "tags": [
+      "efemerides",
+      "diciembre",
+      "hechos",
+      "historicos",
+      "aniversarios",
+      "jornada",
+      "recorrido",
+      "cronologico",
+      "acontecimientos",
+      "destacados"
+    ],
+    "createdAt": "2026-12-04T02:17:37.507Z",
+    "updatedAt": "2026-12-04T02:19:12.191Z"
+  },
+  {
+    "id": "7e7f215b-8296-40ed-9ca1-9348e97023b2",
+    "url": "https://www.infobae.com/america/agencias/2026/12/05/autoridades-detienen-por-presunto-fraude-a-expresidente-de-tim-hortons-en-mexico/",
+    "title": "Autoridades detienen por presunto fraude a expresidente de Tim Hortons en México",
+    "category": "Economía",
+    "tags": [
+      "autoridades",
+      "detienen",
+      "presunto",
+      "fraude",
+      "expresidente",
+      "hortons",
+      "mexico",
+      "caso",
+      "detuvieron",
+      "estafa"
+    ],
+    "createdAt": "2026-12-05T02:05:43.628Z",
+    "updatedAt": "2026-12-05T02:05:43.628Z"
+  },
+  {
+    "id": "3700b98c-2784-4dcc-94a6-35e8025fdebf",
+    "url": "https://www.infobae.com/america/agencias/2026/12/05/bolivia-acumula-una-inflacion-de-720-entre-enero-y-noviembre-de-este-ano/",
+    "title": "Bolivia acumula una inflación de 7,20 % entre enero y noviembre de este año",
+    "category": "Economía",
+    "tags": [
+      "bolivia",
+      "acumula",
+      "inflacion",
+      "enero",
+      "noviembre",
+      "informe",
+      "acumulo",
+      "indice",
+      "precios",
+      "consumidor"
+    ],
+    "createdAt": "2026-12-05T02:10:31.841Z",
+    "updatedAt": "2026-12-05T02:14:47.481Z"
   }
 ]

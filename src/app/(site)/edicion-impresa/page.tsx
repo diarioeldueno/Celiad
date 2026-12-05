@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { CeliadLogo } from "@/components/celiad-logo";
 import { InlineMarkup } from "@/components/inline-markup";
 import { NewsImage } from "@/components/news-image";
 import { PrintButton } from "@/components/print-button";
@@ -149,9 +150,9 @@ async function PrintEditionContent() {
           <p className="text-[9px] font-bold uppercase tracking-[0.32em] text-brand">
             Diario de actualidad · Buenos Aires, Argentina
           </p>
-          <p className="mt-1 font-serif text-6xl font-black leading-none tracking-[-0.06em] text-ink sm:text-7xl">
-            CELIAD<span className="text-brand">.</span>
-          </p>
+          <div className="mt-1 flex justify-center">
+            <CeliadLogo className="h-20 w-20 sm:h-24 sm:w-24" priority />
+          </div>
           <p className="mt-2 font-serif text-sm italic tracking-wide text-zinc-600 sm:text-base">
             Periodismo para leer el país
           </p>

@@ -22,7 +22,7 @@ const NEWS_FILE = path.join(DATA_DIR, "news.json");
 const NEWS_COLUMNS =
   "id,titulo,bajada,categoria,imagen,cuerpo,destacada,ultimo_momento,creada_en";
 const BREAKING_WINDOW_MS = 24 * 60 * 60 * 1000;
-const PUBLIC_NEWS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const PUBLIC_NEWS_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
 let localWriteQueue: Promise<void> = Promise.resolve();
 let supabaseReadBlockedUntil = 0;
@@ -313,8 +313,9 @@ export function isBreakingActive(
 }
 
 /**
- * Las notas dejan de listarse en portada, secciones y sitemap después de una
- * semana. El registro no se borra: sigue disponible en /admin y en su URL.
+ * Las notas dejan de listarse en portada, secciones y sitemap después de tres
+ * días (72 horas). El registro no se borra: sigue disponible en /admin y en su
+ * URL directa.
  */
 export function isArticleRecent(article: NewsArticle, now = Date.now()) {
   const publishedAt = new Date(article.publishedAt).getTime();

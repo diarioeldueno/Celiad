@@ -229,6 +229,10 @@ async function HomeContent() {
               </div>
             </section>
 
+            <Suspense fallback={<AgendaSkeleton />}>
+              <QuienJuegaHoy />
+            </Suspense>
+
             <section
               id="newsletter"
               className="relative scroll-mt-20 overflow-hidden bg-navy px-6 py-7 text-white"
@@ -316,19 +320,27 @@ async function HomeContent() {
 
 function AgendaSkeleton() {
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
-      <div className="border-t-2 border-ink pt-5">
-        <div className="h-10 w-64 animate-pulse rounded-sm bg-rule" />
-        <div className="mt-5 grid gap-3 md:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <div
-              key={index}
-              className="h-36 animate-pulse border border-rule bg-white"
-            />
-          ))}
-        </div>
+    <div
+      aria-hidden="true"
+      className="border-t-4 border-navy bg-white shadow-[0_1px_2px_rgba(26,26,26,0.06)]"
+    >
+      <div className="border-b border-rule px-5 py-3.5">
+        <div className="h-2.5 w-24 animate-pulse rounded-sm bg-rule" />
+        <div className="mt-2 h-6 w-36 animate-pulse rounded-sm bg-rule" />
       </div>
-    </section>
+      <div className="border-b border-rule bg-paper px-5 py-2">
+        <div className="h-3 w-40 animate-pulse rounded-sm bg-rule" />
+      </div>
+      <div className="divide-y divide-rule/70">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <div key={index} className="space-y-2 px-4 py-3">
+            <div className="h-2.5 w-full animate-pulse rounded-sm bg-rule" />
+            <div className="h-5 w-4/5 animate-pulse rounded-sm bg-rule" />
+            <div className="h-5 w-3/5 animate-pulse rounded-sm bg-rule" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -468,9 +480,6 @@ export default function Home() {
     <>
       <Suspense fallback={<HomeSkeleton />}>
         <HomeContent />
-      </Suspense>
-      <Suspense fallback={<AgendaSkeleton />}>
-        <QuienJuegaHoy />
       </Suspense>
       <Suspense fallback={<OpinionSkeleton />}>
         <OpinionSection />

@@ -32,11 +32,21 @@ export function NewsInlineFigure({
   const isRemote = /^(https?:)?\/\//i.test(resolved);
   const imageAlt = alt?.trim() || caption?.trim() || "Imagen de la nota";
 
+  // Si el navegador ya intentó cargar la imagen antes de que React hidrate el
+  // componente, el evento `error` se perdió. Al montar comprobamos si el
+  // recurso quedó vacío para ocultar también ese caso.
+  const checkBrokenImage = (node: HTMLImageElement | null) => {
+    if (node?.complete && node.naturalWidth === 0) {
+      setFailedSrc(resolved);
+    }
+  };
+
   return (
     <figure className={className}>
       <div className="relative aspect-[16/10] overflow-hidden bg-sand">
         {isRemote ? (
           <img
+            ref={checkBrokenImage}
             src={resolved}
             alt={imageAlt}
             sizes={sizes}

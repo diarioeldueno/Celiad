@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { CeliadLogo } from "@/components/celiad-logo";
 import { SiteNav } from "@/components/site-nav";
 import { TodayDate } from "@/components/today-date";
 
@@ -81,9 +82,10 @@ export function SiteHeader() {
       <div className="mx-auto w-full max-w-7xl px-4 pb-5 pt-7 text-center sm:px-6 sm:pb-6 sm:pt-9 lg:px-8">
         <Link
           href="/"
-          className="inline-block font-serif text-5xl font-black leading-[0.85] tracking-[-0.06em] text-ink transition-colors hover:text-navy sm:text-6xl lg:text-7xl"
+          aria-label="CELIAD, ir a la portada"
+          className="inline-block transition-opacity hover:opacity-85"
         >
-          CELIAD<span className="text-brand">.</span>
+          <CeliadLogo className="h-16 w-16 sm:h-20 sm:w-20" priority />
         </Link>
         <div className="mx-auto mt-4 flex w-full max-w-md items-center gap-3 text-[9px] font-medium uppercase tracking-[0.28em] text-zinc-500 sm:text-[10px]">
           <span aria-hidden="true" className="h-px flex-1 bg-rule" />

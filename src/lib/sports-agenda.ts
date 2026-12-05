@@ -7,8 +7,8 @@ const AGENDA_BACKUP_FILE = path.join(DATA_DIR, "agenda-cache.json");
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 12_000;
 const REQUEST_SPACING_MS = 350;
-const MAX_MATCHES = 8;
-const MIN_MATCHES = 6;
+const MAX_MATCHES = 6;
+const MIN_MATCHES = 4;
 
 const BROWSER_HEADERS = {
   Accept: "application/json,text/plain,*/*",
@@ -22,118 +22,113 @@ type LeagueConfig = {
   id: string;
   name: string;
   priority: number;
+  /** Solo se muestra si juega la Selección Argentina. */
+  argentinaOnly?: boolean;
+  /** Solo se muestra en instancias decisivas (finales, playoffs, reducido). */
+  decisiveOnly?: boolean;
 };
 
 type TrackedLeague = LeagueConfig & {
   aliases: RegExp;
 };
 
+const DECISIVE_PATTERN =
+  /final|semifinal|cuartos|octavos|playoff|play-off|reducido|knockout|round of|quarter|semi-?final|definition|definici[oó]n/i;
+
+const BIG_TEAM_PATTERN =
+  /boca|river|racing|independiente|san lorenzo|v[eé]lez|estudiantes|hurac[aá]n|lan[uú]s|rosario central|newell|talleres|belgrano|real madrid|barcelona|atl[eé]tico de madrid|sevilla|valencia|athletic|real sociedad|betis|villareal|manchester|liverpool|arsenal|chelsea|tottenham|newcastle|aston villa|paris saint-germain|psg/i;
+
 /**
  * Competencias que el diario sigue. El nombre es el que se muestra en la
  * agenda y `aliases` reconoce las variantes que devuelve ESPN en altGameNote.
+ * Dejamos afuera las ligas secundarias y los torneos juveniles para que el
+ * sidebar muestre solo partidos con peso editorial.
  */
 const TRACKED_LEAGUES: TrackedLeague[] = [
   {
     id: "arg.1",
     name: "Liga Profesional",
     priority: 100,
-    aliases: /argentine lpf|argentine liga profesional|liga profesional argentina/i,
+    aliases:
+      /argentine lpf|argentine liga profesional|liga profesional argentina|^liga profesional$|^lpf$|torneo betano|lpf argentina/i,
   },
   {
     id: "arg.2",
     name: "Primera Nacional",
-    priority: 96,
-    aliases: /argentine primera nacional|primera nacional argentina/i,
+    priority: 92,
+    aliases: /primera nacional/i,
+    decisiveOnly: true,
   },
   {
     id: "arg.copa",
     name: "Copa Argentina",
-    priority: 94,
+    priority: 96,
     aliases: /copa argentina/i,
+  },
+  {
+    id: "arg.supercopa",
+    name: "Supercopa Argentina",
+    priority: 95,
+    aliases: /supercopa argentina|supercopa de argentina/i,
   },
   {
     id: "conmebol.libertadores",
     name: "Copa Libertadores",
-    priority: 90,
+    priority: 94,
     aliases: /libertadores/i,
   },
   {
     id: "conmebol.sudamericana",
     name: "Copa Sudamericana",
-    priority: 88,
+    priority: 91,
     aliases: /sudamericana/i,
+    decisiveOnly: true,
   },
   {
     id: "uefa.champions",
     name: "Champions League",
-    priority: 82,
+    priority: 88,
     aliases: /uefa champions league|uefa champions/i,
-  },
-  {
-    id: "uefa.europa",
-    name: "Europa League",
-    priority: 78,
-    aliases: /uefa europa league|uefa europa/i,
   },
   {
     id: "eng.1",
     name: "Premier League",
-    priority: 70,
-    aliases: /english premier league|english premier/i,
+    priority: 82,
+    aliases: /english premier league|english premier|^premier league$/i,
   },
   {
     id: "esp.1",
     name: "La Liga",
-    priority: 68,
-    aliases: /spanish laliga|spanish la liga|spanish primera/i,
+    priority: 80,
+    aliases: /spanish laliga|spanish la liga|spanish primera|^laliga$|^la liga$/i,
   },
   {
-    id: "esp.copa_del_rey",
-    name: "Copa del Rey",
-    priority: 67,
-    aliases: /copa del rey/i,
+    id: "fifa.worldq.conmebol",
+    name: "Eliminatorias",
+    priority: 98,
+    aliases: /conmebol.*qualif|world cup qualif|eliminatorias/i,
+    argentinaOnly: true,
   },
   {
-    id: "ita.1",
-    name: "Serie A",
-    priority: 66,
-    aliases: /italian serie a/i,
+    id: "copa.america",
+    name: "Copa América",
+    priority: 97,
+    aliases: /copa am[eé]rica/i,
+    argentinaOnly: true,
   },
   {
-    id: "ita.coppa_italia",
-    name: "Coppa Italia",
-    priority: 65,
-    aliases: /coppa italia/i,
+    id: "fifa.world",
+    name: "Mundial",
+    priority: 98,
+    aliases: /fifa world cup(?!.*u-?17)/i,
+    argentinaOnly: true,
   },
   {
-    id: "ger.1",
-    name: "Bundesliga",
-    priority: 64,
-    aliases: /german bundesliga/i,
-  },
-  {
-    id: "fra.1",
-    name: "Ligue 1",
-    priority: 62,
-    aliases: /french ligue 1/i,
-  },
-  {
-    id: "bra.1",
-    name: "Brasileirão",
-    priority: 60,
-    aliases: /brazilian serie a|brasileir/i,
-  },
-  {
-    id: "mex.1",
-    name: "Liga MX",
-    priority: 58,
-    aliases: /liga mx|mexican liga/i,
-  },
-  {
-    id: "fifa.u17",
-    name: "Mundial Sub-17",
-    priority: 56,
-    aliases: /fifa u-17|fifa under-17/i,
+    id: "fifa.friendly",
+    name: "Amistoso internacional",
+    priority: 90,
+    aliases: /international friendly/i,
+    argentinaOnly: true,
   },
 ];
 
@@ -145,13 +140,9 @@ const TOP_INTERNATIONAL_LEAGUES = TRACKED_LEAGUES.filter(
   (league) =>
     league.id === "eng.1" ||
     league.id === "esp.1" ||
-    league.id === "ita.1" ||
-    league.id === "ger.1" ||
-    league.id === "fra.1" ||
     league.id === "conmebol.libertadores" ||
     league.id === "conmebol.sudamericana" ||
-    league.id === "uefa.champions" ||
-    league.id === "uefa.europa",
+    league.id === "uefa.champions",
 );
 
 export type AgendaTeam = {
@@ -211,8 +202,13 @@ type EspnOfficial = {
 type EspnEvent = {
   id?: string;
   date?: string;
+  season?: {
+    slug?: string;
+  };
   competitions?: {
     altGameNote?: string;
+    notes?: { headline?: string }[];
+    series?: { summary?: string };
     status?: {
       type?: {
         state?: string;
@@ -372,7 +368,27 @@ function parseEvent(event: EspnEvent, league: LeagueConfig): AgendaMatch | null 
   };
 }
 
-function trackedLeagueForLabel(label: string) {
+function eventSearchText(event: EspnEvent, label: string) {
+  const competition = event.competitions?.[0];
+
+  return [
+    label,
+    event.season?.slug ?? "",
+    competition?.series?.summary ?? "",
+    ...(competition?.notes ?? []).map((note) => note.headline ?? ""),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function isArgentinaMatch(event: EspnEvent) {
+  const teams = event.competitions?.[0]?.competitors ?? [];
+  return teams.some((competitor) =>
+    /argentina/i.test(competitor.team?.displayName ?? ""),
+  );
+}
+
+function trackedLeagueForLabel(label: string, event: EspnEvent) {
   const value = label.trim();
   if (!value) return null;
 
@@ -382,11 +398,33 @@ function trackedLeagueForLabel(label: string) {
 
   if (!tracked) return null;
 
+  if (tracked.argentinaOnly && !isArgentinaMatch(event)) return null;
+
+  if (
+    tracked.decisiveOnly &&
+    !DECISIVE_PATTERN.test(eventSearchText(event, value))
+  ) {
+    return null;
+  }
+
   return {
     id: tracked.id,
     name: tracked.name,
     priority: tracked.priority,
   } satisfies LeagueConfig;
+}
+
+/**
+ * Pondera el atractivo editorial de cada partido. La jerarquía de la
+ * competencia manda; los equipos grandes y los cruces directos suman para
+ * resolver los empates y para que el sidebar no se llene de partidos menores.
+ */
+function matchWeight(match: AgendaMatch) {
+  const bigTeams = [match.home.name, match.away.name].filter((team) =>
+    BIG_TEAM_PATTERN.test(team),
+  ).length;
+
+  return match.priority + bigTeams * 4;
 }
 
 /**
@@ -421,7 +459,7 @@ async function fetchAllScoreboard(
       .map((event) => {
         const label =
           event.competitions?.[0]?.altGameNote?.trim() || "";
-        const league = trackedLeagueForLabel(label);
+        const league = trackedLeagueForLabel(label, event);
         return league ? parseEvent(event, league) : null;
       })
       .filter((match): match is AgendaMatch => match !== null);
@@ -456,6 +494,21 @@ async function fetchLeague(
     if (!payload || !Array.isArray(payload.events)) return null;
 
     return payload.events
+      .filter((event) => {
+        if (league.argentinaOnly && !isArgentinaMatch(event)) return false;
+        if (
+          league.decisiveOnly &&
+          !DECISIVE_PATTERN.test(
+            eventSearchText(
+              event,
+              event.competitions?.[0]?.altGameNote?.trim() || "",
+            ),
+          )
+        ) {
+          return false;
+        }
+        return true;
+      })
       .map((event) => parseEvent(event, league))
       .filter((match): match is AgendaMatch => match !== null);
   } catch {
@@ -472,7 +525,8 @@ function sortMatches(matches: AgendaMatch[], todayKey: string) {
     // fútbol argentino y después las competencias internacionales top. Entre
     // partidos de la misma jerarquía, manda el horario.
     if (aToday && bToday) {
-      if (b.priority !== a.priority) return b.priority - a.priority;
+      const weight = matchWeight(b) - matchWeight(a);
+      if (weight !== 0) return weight;
       return a.date.localeCompare(b.date);
     }
 
@@ -487,11 +541,20 @@ function sortMatches(matches: AgendaMatch[], todayKey: string) {
 }
 
 function selectMatches(matches: AgendaMatch[], todayKey: string) {
-  const today = matches.filter((match) => match.isToday);
-  const upcoming = matches.filter((match) => !match.isToday);
-  const upcomingArgentine = upcoming.filter((match) => match.priority >= 94);
-  const upcomingRest = upcoming.filter((match) => match.priority < 94);
-  const hasArgentineToday = today.some((match) => match.priority >= 94);
+  const today = matches
+    .filter((match) => match.isToday)
+    .sort(
+      (a, b) =>
+        matchWeight(b) - matchWeight(a) || a.date.localeCompare(b.date),
+    );
+  const upcoming = matches
+    .filter((match) => match.dateKey > todayKey)
+    .sort(
+      (a, b) =>
+        a.dateKey.localeCompare(b.dateKey) ||
+        matchWeight(b) - matchWeight(a) ||
+        a.date.localeCompare(b.date),
+    );
   const selected: AgendaMatch[] = [];
   const perLeague = new Map<string, number>();
 
@@ -507,29 +570,19 @@ function selectMatches(matches: AgendaMatch[], todayKey: string) {
     return true;
   }
 
-  // Si hoy hay fútbol argentino, manda la jornada local. Si no, dejamos lugar
-  // para los próximos partidos argentinos antes de completar con el resto.
-  const todayLimit = hasArgentineToday ? MAX_MATCHES : MAX_MATCHES - 2;
-
-  for (const match of today) {
-    if (selected.length >= todayLimit) break;
-    add(match, 3);
-  }
-
-  if (!hasArgentineToday) {
-    for (const match of upcomingArgentine) add(match, 2);
-  }
-
-  // Completamos hasta 8 con el resto de la jornada y, si hace falta, con los
-  // próximos encuentros. Nunca inventamos partidos.
-  for (const match of today) {
-    if (selected.length >= MAX_MATCHES) break;
-    add(match, 4);
-  }
-
-  for (const match of [...upcomingArgentine, ...upcomingRest]) {
-    if (selected.length >= MAX_MATCHES) break;
-    add(match, 4);
+  if (today.length > 0) {
+    // La jornada de hoy manda. Damos más lugar al fútbol argentino y como
+    // máximo dos partidos por liga internacional para no saturar el sidebar.
+    for (const match of today) {
+      add(match, match.priority >= 90 ? 3 : 2);
+    }
+  } else {
+    // Si hoy no hay actividad, mostramos hasta cuatro próximos partidos con
+    // prioridad para el fútbol argentino y la Selección.
+    for (const match of upcoming) {
+      add(match, 2);
+      if (selected.length >= 4) break;
+    }
   }
 
   return sortMatches(selected, todayKey);

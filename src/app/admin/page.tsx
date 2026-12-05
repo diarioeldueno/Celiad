@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ArticleVisibilityActions } from "@/components/admin/article-visibility-actions";
 import { DeleteNewsForm } from "@/components/admin/delete-news-form";
+import { IngestButton } from "@/components/admin/ingest-button";
 import { CATEGORY_NAMES } from "@/lib/categories";
 import {
   formatArticleDate,
@@ -300,12 +301,15 @@ async function AdminContent({ searchParams }: AdminPageProps) {
             siguen listadas en este panel.
           </p>
         </div>
-        <Link
-          href="/admin/nueva"
-          className="inline-flex bg-brand px-5 py-3 text-[10px] font-bold uppercase tracking-[0.16em] text-white transition-colors hover:bg-brand-dark"
-        >
-          + Nueva noticia
-        </Link>
+        <div className="flex flex-wrap items-start justify-end gap-2">
+          <IngestButton />
+          <Link
+            href="/admin/nueva"
+            className="inline-flex bg-brand px-5 py-3 text-[10px] font-bold uppercase tracking-[0.16em] text-white transition-colors hover:bg-brand-dark"
+          >
+            + Nueva noticia
+          </Link>
+        </div>
       </div>
 
       {notice && (

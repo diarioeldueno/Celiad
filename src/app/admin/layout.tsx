@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
+import { CeliadLogo } from "@/components/celiad-logo";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getSupabaseConfigStatus } from "@/lib/supabase";
 import { logoutAction } from "./auth-actions";
@@ -9,9 +10,9 @@ import { logoutAction } from "./auth-actions";
 export const metadata: Metadata = {
   title: {
     default: "Panel editorial",
-    template: "%s | Panel Celiad",
+    template: "%s | Panel CELIAD",
   },
-  description: "Administración de noticias de Celiad.",
+  description: "Administración de noticias de CELIAD.",
   robots: { index: false, follow: false },
 };
 
@@ -44,9 +45,10 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           <div className="flex items-center gap-4">
             <Link
               href="/admin"
-              className="font-serif text-2xl font-black leading-none tracking-[-0.05em]"
+              aria-label="CELIAD, panel editorial"
+              className="inline-flex transition-opacity hover:opacity-85"
             >
-              CELIAD<span className="text-brand">.</span>
+              <CeliadLogo className="h-9 w-9" framed />
             </Link>
             <span className="hidden border-l border-white/15 pl-4 text-[9px] font-bold uppercase tracking-[0.2em] text-white/45 sm:inline">
               Panel editorial

@@ -1,230 +1,62 @@
 {
-  "generatedAt": "2026-12-04T02:08:34.400Z",
-  "todayKey": "2026-12-03",
-  "todayLabel": "Jueves, 3 de diciembre",
+  "generatedAt": "2026-12-05T02:20:29.044Z",
+  "todayKey": "2026-12-04",
+  "todayLabel": "Viernes, 4 de diciembre",
   "matches": [
     {
-      "id": "401878749",
-      "league": "Premier League",
-      "priority": 70,
-      "date": "2026-12-03T20:00Z",
-      "dateKey": "2026-12-03",
+      "id": "401936056",
+      "league": "Amistoso internacional",
+      "priority": 90,
+      "date": "2026-12-04T22:00Z",
+      "dateKey": "2026-12-04",
       "isToday": true,
-      "dayLabel": "Jue, 3 dic",
-      "timeLabel": "17:00",
+      "dayLabel": "Vie, 4 dic",
+      "timeLabel": "19:00",
       "status": "post",
       "statusLabel": "Finalizado",
       "home": {
-        "name": "Tottenham Hotspur",
-        "shortName": "Spurs",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/367.png",
-        "initials": "TH"
-      },
-      "away": {
-        "name": "Fulham",
-        "shortName": "Fulham",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/370.png",
-        "initials": "F"
-      },
-      "homeScore": "1",
-      "awayScore": "1",
-      "venue": "Tottenham Hotspur Stadium, London",
-      "referee": "A confirmar"
-    },
-    {
-      "id": "401936409",
-      "league": "Copa del Rey",
-      "priority": 67,
-      "date": "2026-12-03T18:00Z",
-      "dateKey": "2026-12-03",
-      "isToday": true,
-      "dayLabel": "Jue, 3 dic",
-      "timeLabel": "15:00",
-      "status": "post",
-      "statusLabel": "Finalizado",
-      "home": {
-        "name": "Atlético Paso",
-        "shortName": "Atl Paso",
-        "logo": "",
-        "initials": "AP"
-      },
-      "away": {
-        "name": "Sevilla",
-        "shortName": "Sevilla",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/243.png",
-        "initials": "S"
-      },
-      "homeScore": "1",
-      "awayScore": "8",
-      "venue": "Campo Municipal de El Paso",
-      "referee": "A confirmar"
-    },
-    {
-      "id": "401936420",
-      "league": "Copa del Rey",
-      "priority": 67,
-      "date": "2026-12-03T18:00Z",
-      "dateKey": "2026-12-03",
-      "isToday": true,
-      "dayLabel": "Jue, 3 dic",
-      "timeLabel": "15:00",
-      "status": "post",
-      "statusLabel": "Finalizado",
-      "home": {
-        "name": "Real Ávila",
-        "shortName": "Real Ávila",
-        "logo": "",
-        "initials": "RÁ"
-      },
-      "away": {
-        "name": "Getafe",
-        "shortName": "Getafe",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/2922.png",
-        "initials": "G"
-      },
-      "homeScore": "1",
-      "awayScore": "0",
-      "venue": "Municipal Adolfo Suárez, Ávila",
-      "referee": "A confirmar"
-    },
-    {
-      "id": "401936418",
-      "league": "Copa del Rey",
-      "priority": 67,
-      "date": "2026-12-03T20:00Z",
-      "dateKey": "2026-12-03",
-      "isToday": true,
-      "dayLabel": "Jue, 3 dic",
-      "timeLabel": "17:00",
-      "status": "post",
-      "statusLabel": "Finalizado",
-      "home": {
-        "name": "Amorebieta",
-        "shortName": "Amorebieta",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/12587.png",
+        "name": "Argentina",
+        "shortName": "Argentina",
+        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/arg.png",
         "initials": "A"
       },
       "away": {
-        "name": "Osasuna",
-        "shortName": "Osasuna",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/97.png",
-        "initials": "O"
+        "name": "Uruguay",
+        "shortName": "Uruguay",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/19960.png",
+        "initials": "U"
       },
-      "homeScore": "0",
-      "awayScore": "3",
-      "venue": "Urritxe, Amorebieta",
+      "homeScore": "2",
+      "awayScore": "1",
+      "venue": "Estadio Claudio Chiqui Tapia, Buenos Aires",
       "referee": "A confirmar"
     },
     {
-      "id": "401912261",
-      "league": "Coppa Italia",
-      "priority": 65,
-      "date": "2026-12-03T20:00Z",
-      "dateKey": "2026-12-03",
+      "id": "401882786",
+      "league": "La Liga",
+      "priority": 80,
+      "date": "2026-12-04T20:00Z",
+      "dateKey": "2026-12-04",
       "isToday": true,
-      "dayLabel": "Jue, 3 dic",
+      "dayLabel": "Vie, 4 dic",
       "timeLabel": "17:00",
       "status": "post",
       "statusLabel": "Finalizado",
       "home": {
-        "name": "Juventus",
-        "shortName": "Juventus",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/111.png",
-        "initials": "J"
-      },
-      "away": {
-        "name": "Sassuolo",
-        "shortName": "Sassuolo",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/3997.png",
-        "initials": "S"
-      },
-      "homeScore": "2",
-      "awayScore": "1",
-      "venue": "Allianz Stadium, Torino",
-      "referee": "A confirmar"
-    },
-    {
-      "id": "401937029",
-      "league": "Mundial Sub-17",
-      "priority": 56,
-      "date": "2026-12-03T13:00Z",
-      "dateKey": "2026-12-03",
-      "isToday": true,
-      "dayLabel": "Jue, 3 dic",
-      "timeLabel": "10:00",
-      "status": "post",
-      "statusLabel": "Finalizado",
-      "home": {
-        "name": "Italy U17",
-        "shortName": "Italy",
-        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/ita.png",
-        "initials": "IU"
-      },
-      "away": {
-        "name": "Belgium U17",
-        "shortName": "Belgium",
-        "logo": "https://a.espncdn.com/i/teamlogos/countries/500/bel.png",
-        "initials": "BU"
-      },
-      "homeScore": "2",
-      "awayScore": "0",
-      "venue": "Aspire Zone Pitch 3, Ar-Rayyan",
-      "referee": "A confirmar"
-    },
-    {
-      "id": "401937453",
-      "league": "Liga Profesional",
-      "priority": 100,
-      "date": "2026-12-06T22:00Z",
-      "dateKey": "2026-12-06",
-      "isToday": false,
-      "dayLabel": "Dom, 6 dic",
-      "timeLabel": "19:00",
-      "status": "pre",
-      "statusLabel": "19:00",
-      "home": {
-        "name": "River Plate",
-        "shortName": "River Plate",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/16.png",
-        "initials": "RP"
-      },
-      "away": {
-        "name": "Independiente",
-        "shortName": "Independiente",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/11.png",
-        "initials": "I"
-      },
-      "homeScore": "",
-      "awayScore": "",
-      "venue": "Estadio Más Monumental, Buenos Aires",
-      "referee": "A confirmar"
-    },
-    {
-      "id": "401937354",
-      "league": "Primera Nacional",
-      "priority": 96,
-      "date": "2026-12-06T22:00Z",
-      "dateKey": "2026-12-06",
-      "isToday": false,
-      "dayLabel": "Dom, 6 dic",
-      "timeLabel": "19:00",
-      "status": "pre",
-      "statusLabel": "19:00",
-      "home": {
-        "name": "Atlanta",
-        "shortName": "Atlanta",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/10146.png",
+        "name": "Alavés",
+        "shortName": "Alavés",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/96.png",
         "initials": "A"
       },
       "away": {
-        "name": "Deportivo Madryn",
-        "shortName": "Dep. Madryn",
-        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/18260.png",
-        "initials": "DM"
+        "name": "Espanyol",
+        "shortName": "Espanyol",
+        "logo": "https://a.espncdn.com/i/teamlogos/soccer/500/88.png",
+        "initials": "E"
       },
-      "homeScore": "",
-      "awayScore": "",
-      "venue": "Don León Kolbovsky, Buenos Aires",
+      "homeScore": "2",
+      "awayScore": "2",
+      "venue": "Mendizorrotza, Vitoria-Gasteiz",
       "referee": "A confirmar"
     }
   ],
