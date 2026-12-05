@@ -52,12 +52,12 @@
       "expresidente",
       "hortons",
       "mexico",
-      "caso",
-      "detuvieron",
-      "estafa"
+      "detencion",
+      "millonario",
+      "fiscalia"
     ],
     "createdAt": "2026-12-05T02:05:43.628Z",
-    "updatedAt": "2026-12-05T02:05:43.628Z"
+    "updatedAt": "2026-12-05T02:43:17.810Z"
   },
   {
     "id": "3700b98c-2784-4dcc-94a6-35e8025fdebf",
@@ -70,13 +70,33 @@
       "inflacion",
       "enero",
       "noviembre",
-      "informe",
-      "acumulo",
-      "indice",
-      "precios",
-      "consumidor"
+      "indicadores",
+      "economicos",
+      "registro",
+      "acumulada",
+      "instituto"
     ],
     "createdAt": "2026-12-05T02:10:31.841Z",
-    "updatedAt": "2026-12-05T02:14:47.481Z"
+    "updatedAt": "2026-12-05T02:43:05.306Z"
+  },
+  {
+    "id": "d162d08c-818a-41b6-acd3-99a629ca1c30",
+    "url": "https://www.infobae.com/america/agencias/2026/12/05/brasil-adjudica-proyectos-de-baterias-con-una-inversion-total-de-3570-millones-de-dolares/",
+    "title": "Brasil adjudica proyectos de baterías con una inversión total de 3.570 millones de dólares",
+    "category": "Economía",
+    "tags": [
+      "brasil",
+      "adjudica",
+      "proyectos",
+      "baterias",
+      "inversion",
+      "total",
+      "millones",
+      "dolares",
+      "transicion",
+      "energetica"
+    ],
+    "createdAt": "2026-12-05T02:26:33.880Z",
+    "updatedAt": "2026-12-05T02:26:33.880Z"
   }
 ]
