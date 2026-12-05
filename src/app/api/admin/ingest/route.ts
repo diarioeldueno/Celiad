@@ -1,12 +1,12 @@
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { ingestNews } from "@/lib/news-ingest";
 
-export const maxDuration = 600;
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   if (!(await isAdminAuthenticated())) {
     return Response.json(
-      { error: "No autorizado. Volvé a iniciar sesión en el panel." },
+      { error: "No autorizado. VolvÃ© a iniciar sesiÃ³n en el panel." },
       { status: 401 },
     );
   }
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
       limit = payload.limit;
     }
   } catch {
-    // Sin cuerpo se usa el límite recomendado.
+    // Sin cuerpo se usa el lÃ­mite recomendado.
   }
 
   try {
