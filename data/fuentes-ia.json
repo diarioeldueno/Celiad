@@ -17,7 +17,7 @@
       "hitos"
     ],
     "createdAt": "2026-12-04T02:01:21.389Z",
-    "updatedAt": "2026-12-05T02:21:15.682Z"
+    "updatedAt": "2026-12-06T03:59:32.740Z"
   },
   {
     "id": "24cf2068-d587-4fc4-81d6-ee677f026b72",
@@ -98,5 +98,45 @@
     ],
     "createdAt": "2026-12-05T02:26:33.880Z",
     "updatedAt": "2026-12-05T02:26:33.880Z"
+  },
+  {
+    "id": "a46f3365-c408-4924-b856-2a732d6162f4",
+    "url": "https://www.infobae.com/politica/2026/12/06/a-la-espera-de-resultados-economicos-milei-se-refugia-en-el-conflicto/",
+    "title": "A la espera de resultados económicos, Milei se refugia en el conflicto",
+    "category": "Política",
+    "tags": [
+      "espera",
+      "resultados",
+      "economicos",
+      "milei",
+      "refugia",
+      "conflicto",
+      "tension",
+      "politica",
+      "presupuesto",
+      "universidades"
+    ],
+    "createdAt": "2026-12-06T04:08:48.777Z",
+    "updatedAt": "2026-12-06T04:08:48.777Z"
+  },
+  {
+    "id": "cd3b63c1-bf6f-48cd-8800-221795d649da",
+    "url": "https://www.lanacion.com.ar/opinion/carta-de-lectores/cartas-domingo-nid06122026/",
+    "title": "Cartas de lectores: Escuchar al Papa, justicia e ideología, feriados por doquier",
+    "category": "Política",
+    "tags": [
+      "cartas",
+      "lectores",
+      "escuchar",
+      "papa",
+      "justicia",
+      "ideologia",
+      "feriados",
+      "doquier",
+      "debate",
+      "publico"
+    ],
+    "createdAt": "2026-12-06T04:09:43.293Z",
+    "updatedAt": "2026-12-06T04:09:43.293Z"
   }
 ]

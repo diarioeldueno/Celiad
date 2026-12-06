@@ -87,3 +87,12 @@ export function getCategoryHref(name: string) {
 }
 
 export const CATEGORY_NAMES = CATEGORIES.map((category) => category.name);
+
+/**
+ * Guía breve para los prompts de IA. La sección la decide el contenido, no la
+ * fuente ni la góndola del feed.
+ */
+export const CATEGORY_GUIDE = CATEGORIES.map(
+  (category) => `${category.name}: ${category.description}`,
+).join("\n");
+

@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { AgendaAutoRefresh } from "@/components/agenda-auto-refresh";
 import { AgendaTeamLogo } from "@/components/agenda-team-logo";
 import { formatArticleDate } from "@/lib/format";
 import { getSportsAgenda, type AgendaMatch } from "@/lib/sports-agenda";
@@ -10,15 +11,28 @@ function MatchRow({ match }: { match: AgendaMatch }) {
 
   return (
     <li className="px-4 py-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-[9px] font-bold uppercase tracking-[0.12em] text-brand">
-          {match.league}
-        </span>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <span className="block text-[9px] font-bold uppercase leading-snug tracking-[0.12em] text-brand">
+            {match.league}
+          </span>
+          {match.women && (
+            <span className="mt-0.5 inline-flex border border-brand/25 bg-brand/5 px-1 py-px text-[8px] font-bold uppercase tracking-[0.12em] text-brand">
+              Fútbol Femenino
+            </span>
+          )}
+        </div>
         <span
-          className={`shrink-0 text-[10px] font-bold uppercase tracking-[0.08em] ${
+          className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] ${
             match.status === "in" ? "text-brand" : "text-zinc-500"
           }`}
         >
+          {match.status === "in" && (
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand"
+            />
+          )}
           {!match.isToday && (
             <span className="mr-1 font-semibold text-zinc-400">
               {match.dayLabel} ·
@@ -60,12 +74,14 @@ export async function QuienJuegaHoy() {
   await connection();
 
   const agenda = await getSportsAgenda();
+  const live = agenda.matches.some((match) => match.status === "in");
 
   return (
     <section
       aria-labelledby="quien-juega-hoy"
       className="border-t-4 border-navy bg-white shadow-[0_1px_2px_rgba(26,26,26,0.06)]"
     >
+      <AgendaAutoRefresh live={live} />
       <div className="flex items-start justify-between gap-3 border-b border-rule px-5 py-3.5">
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-brand">

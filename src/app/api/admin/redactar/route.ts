@@ -42,64 +42,9 @@ const MODEL_CHAIN = [
 ];
 
 /**
- * URLs verificadas de Unsplash. La IA elige de esta biblioteca para que las
- * imágenes intercaladas no dependan de enlaces inventados o caídos.
+ * CELIAD no inserta imágenes de stock en el cuerpo. La imagen principal se
+ * elige aparte y tiene que ser una foto real de la fuente o un archivo propio.
  */
-const IMAGE_LIBRARY: Record<string, string[]> = {
-  Política: [
-    "https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80",
-  ],
-  Economía: [
-    "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=80",
-  ],
-  Internacional: [
-    "https://images.unsplash.com/photo-1521295121783-8a321d551ad2?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=1200&q=80",
-  ],
-  Deportes: [
-    "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1579952363873-27f3bade9f55?auto=format&fit=crop&w=1200&q=80",
-  ],
-  Sociedad: [
-    "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=1200&q=80",
-  ],
-  Cultura: [
-    "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=1200&q=80",
-  ],
-  Educación: [
-    "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80",
-  ],
-  Salud: [
-    "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1538108149393-fbbd81895907?auto=format&fit=crop&w=1200&q=80",
-  ],
-  Tecnología: [
-    "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1531297484001-80022131f5a1?auto=format&fit=crop&w=1200&q=80",
-  ],
-  Ciencia: [
-    "https://images.unsplash.com/photo-1507413245164-6160d8298b31?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=1200&q=80",
-  ],
-  "Informes especiales": [
-    "https://images.unsplash.com/photo-1495020689067-958852a7765e?auto=format&fit=crop&w=1200&q=80",
-    "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80",
-  ],
-};
-
-const ALLOWED_IMAGE_URLS = new Set(Object.values(IMAGE_LIBRARY).flat());
-const IMAGE_LIBRARY_PROMPT = Object.entries(IMAGE_LIBRARY)
-  .map(
-    ([category, urls]) =>
-      `${category}:\n${urls.map((url) => `- ${url}`).join("\n")}`,
-  )
-  .join("\n");
-
 const MONTHS = [
   "enero",
   "febrero",
@@ -376,92 +321,19 @@ function cleanVolanta(value: string) {
   return cleaned.split(" ").slice(0, 5).join(" ");
 }
 
-function getImageOptions(category: string) {
-  return IMAGE_LIBRARY[category] ?? IMAGE_LIBRARY.Sociedad;
-}
-
-function imageLine(src: string, caption: string) {
-  const cleanCaption = caption
-    .replace(/[[\]\r\n]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  return `![${cleanCaption || "Imagen ilustrativa de la nota"}](${src})`;
-}
-
-function findImageInsertionIndex(lines: string[]) {
-  let paragraphs = 0;
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index]?.trim() ?? "";
-    if (!line || line.startsWith("#") || IMAGE_LINE_PATTERN.test(line)) {
-      continue;
-    }
-
-    paragraphs += 1;
-    if (paragraphs < 2) continue;
-
-    let end = index + 1;
-    while (end < lines.length) {
-      const next = lines[end]?.trim() ?? "";
-      if (!next || next.startsWith("#") || IMAGE_LINE_PATTERN.test(next)) {
-        break;
-      }
-      end += 1;
-    }
-
-    return end;
-  }
-
-  return Math.max(1, Math.floor(lines.length / 2));
-}
-
 /**
- * Garantiza entre una y dos imágenes intercaladas. Si el modelo no incluyó
- * ninguna, inserta una después del segundo párrafo. Si inventó una URL fuera
- * de la biblioteca, la reemplaza por una verificada de la categoría.
+ * La redacción con IA no inserta imágenes de stock. Si el modelo agregó una
+ * línea de imagen, se elimina: la foto principal se elige en el formulario y
+ * tiene que ser real.
  */
-function ensureInlineImages(body: string, category: string) {
-  const lines = body.replace(/\r\n/g, "\n").trim().split("\n");
-  const options = getImageOptions(category);
-  const fallback = options[0];
-  let kept = 0;
-  let foundImage = false;
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index]?.trim() ?? "";
-    const match = line.match(IMAGE_LINE_PATTERN);
-    if (!match) continue;
-
-    foundImage = true;
-
-    if (kept >= 2) {
-      lines[index] = "";
-      continue;
-    }
-
-    const caption = match[1]?.trim() || "Imagen ilustrativa de la nota";
-    const requested = match[2]?.trim() || "";
-    const src = ALLOWED_IMAGE_URLS.has(requested)
-      ? requested
-      : options[kept % options.length] || fallback;
-
-    lines[index] = imageLine(src, caption);
-    kept += 1;
-  }
-
-  if (!foundImage && fallback) {
-    const insertion = findImageInsertionIndex(lines);
-    lines.splice(
-      insertion,
-      0,
-      "",
-      imageLine(fallback, "Imagen ilustrativa de la nota. Foto: Unsplash"),
-      "",
-    );
-  }
-
-  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+function stripInlineImages(body: string) {
+  return body
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .filter((line) => !IMAGE_LINE_PATTERN.test(line.trim()))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 function draftWordCount(body: string) {
@@ -535,7 +407,7 @@ function normalizeDraft(
       .filter(Boolean),
   );
   const body = rawBody ? stripBodyLinks(rawBody.slice(0, 24_000)) : "";
-  const cuerpo = body ? ensureInlineImages(body, categoria) : "";
+  const cuerpo = body ? stripInlineImages(body) : "";
 
   if (!titulo || !cuerpo) {
     throw new Error("La IA devolvió un borrador incompleto.");
@@ -895,7 +767,7 @@ ESTRUCTURA OBLIGATORIA
 - Pirámide invertida real: el primer párrafo responde qué pasó, quién, cuándo, dónde y por qué importa. El segundo amplía el dato central y el tercero abre el contexto.
 - Un subtítulo en línea propia con el formato exacto "## Texto del subtítulo" cada 2 o 3 párrafos. Los subtítulos son informativos, no decorativos.
 - Desarrollá contexto verificable: antecedentes que estén en el material, consecuencias, explicación de términos y datos. No agregues hechos nuevos.
-- No uses listas, tablas, bloques de código ni HTML. Solo párrafos, subtítulos e imágenes.
+- No uses listas, tablas, bloques de código ni HTML. Solo párrafos y subtítulos.
 - Separá los párrafos con una línea en blanco.
 - Cerrá con el próximo paso verificable o una proyección sustentada en el material, sin inventar anuncios.
 
@@ -904,14 +776,9 @@ SIN ENLACES PÚBLICOS
 - No agregues una sección de "Fuentes" ni una lista final. Las fuentes se devuelven solo en el campo interno "fuentes".
 - La atribución va en texto corrido, con el nombre de la institución o del documento, nunca con un hipervínculo.
 
-IMÁGENES OBLIGATORIAS
-- Insertá 1 o 2 imágenes relevantes en el medio del desarrollo.
-- Cada imagen va en una línea propia, separada por una línea en blanco antes y después, con este formato exacto: ![Epígrafe descriptivo de una oración](URL)
-- La primera imagen debe ir después del segundo o tercer párrafo. Si usás una segunda, después del quinto o sexto. Nunca al inicio ni al final.
-- Usá exclusivamente una de estas URLs verificadas, sin acortarlas, modificarlas ni inventar otras:
-${IMAGE_LIBRARY_PROMPT}
-- No repitas la misma URL. El epígrafe describe lo que muestra la imagen y su relación con la nota, en una sola oración. No escribas "imagen de archivo" ni lo dejes vacío.
-- No incluyas la biblioteca de URLs en el cuerpo ni en la respuesta.
+IMÁGENES
+- No insertes imágenes, URLs ni epígrafes dentro del cuerpo. La imagen principal se elige aparte y debe ser una foto real de la fuente o un archivo propio vinculado al hecho.
+- No uses stock genérico, logos ni placeholders.
 
 MARCAS DE TEXTO
 - Podés usar **texto** para resaltar en rojo hasta 4 frases clave.
@@ -947,7 +814,7 @@ ${input.extended ? `IMPORTANTE: la versión anterior quedó por debajo del míni
 MATERIAL DE TRABAJO
 ${material}
 
-Devolvé únicamente un objeto JSON con las claves volanta, titulo, bajada, categoria, cuerpo y fuentes. El cuerpo debe incluir los subtítulos y las imágenes con el formato indicado.`;
+Devolvé únicamente un objeto JSON con las claves volanta, titulo, bajada, categoria, cuerpo y fuentes. El cuerpo debe incluir los subtítulos con el formato indicado y no debe incluir imágenes ni URLs.`;
 }
 
 function mapGeminiError(

@@ -28,17 +28,6 @@ import type {
   PublicationScope,
 } from "@/lib/news-types";
 
-const IMAGE_OPTIONS = [
-  "/images/hero-congreso.jpg",
-  "/images/politica.jpg",
-  "/images/economia.jpg",
-  "/images/deportes.jpg",
-  "/images/sociedad.jpg",
-  "/images/tecnologia.jpg",
-  "/images/educacion.jpg",
-  "/images/clima.jpg",
-];
-
 const inputClass =
   "w-full border border-rule bg-white px-3 py-2.5 text-sm text-ink shadow-sm placeholder:text-zinc-400 focus:border-brand focus:outline-none focus-visible:ring-1 focus-visible:ring-brand";
 
@@ -184,7 +173,7 @@ function createBlock(type: NewsBlock["type"]): NewsBlock {
       return {
         id,
         type,
-        src: IMAGE_OPTIONS[0],
+        src: "",
         alt: "",
         caption: "",
         size: "full",
@@ -233,7 +222,7 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
     formatSourcesForForm(article?.sources ?? []),
   );
   const [category, setCategory] = useState(article?.category ?? "Política");
-  const [image, setImage] = useState(article?.image ?? IMAGE_OPTIONS[0]);
+  const [image, setImage] = useState(article?.image ?? "");
   const [author, setAuthor] = useState(article?.author ?? "Redacción Celiad");
   const [publishedAt, setPublishedAt] = useState(
     article
@@ -641,8 +630,7 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
                         onChange={(event) =>
                           updateBlock(block.id, { src: event.target.value })
                         }
-                        list="block-image-options"
-                        placeholder="/images/economia.jpg o https://…"
+                        placeholder="https://… (imagen real de la fuente)"
                         className={inputClass}
                       />
                       <div className="grid gap-2 sm:grid-cols-2">
@@ -860,12 +848,6 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
             ))}
           </div>
 
-          <datalist id="block-image-options">
-            {IMAGE_OPTIONS.map((option) => (
-              <option key={option} value={option} />
-            ))}
-          </datalist>
-
           <div className="mt-5 border-t border-rule pt-4">
             <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">
               Agregar bloque
@@ -990,23 +972,18 @@ export function NewsForm({ article, defaultPublishedAt }: NewsFormProps) {
             <Field
               label="Imagen principal"
               htmlFor="image"
-              hint="Ruta local dentro de /public o URL completa de una imagen."
+              hint="URL real de la imagen de la fuente o archivo propio vinculado al hecho. No se aceptan placeholders, logos ni stock genérico."
             >
               <input
                 id="image"
                 name="image"
                 type="text"
                 required
-                list="news-image-options"
                 value={image}
                 onChange={(event) => setImage(event.target.value)}
+                placeholder="https://… (imagen real de la fuente)"
                 className={inputClass}
               />
-              <datalist id="news-image-options">
-                {IMAGE_OPTIONS.map((option) => (
-                  <option key={option} value={option} />
-                ))}
-              </datalist>
             </Field>
           </div>
 

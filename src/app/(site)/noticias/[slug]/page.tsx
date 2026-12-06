@@ -15,6 +15,7 @@ import {
   getReadingMinutes,
 } from "@/lib/format";
 import { getPublicNews, isBreakingActive } from "@/lib/news";
+import { isRealNewsImage } from "@/lib/news-image";
 import type { NewsArticle } from "@/lib/news-types";
 import { absoluteUrl } from "@/lib/site-url";
 
@@ -41,7 +42,8 @@ export async function generateMetadata({
   }
 
   const description = article.excerpt?.trim() || article.title;
-  const image = article.image?.trim() || "/images/hero-congreso.jpg";
+  const image = article.image?.trim() ?? "";
+  const hasRealImage = isRealNewsImage(image);
   const canonical = `/noticias/${article.slug}`;
 
   return {
@@ -62,18 +64,22 @@ export async function generateMetadata({
       authors: [article.author],
       section: article.category,
       tags: [article.category],
-      images: [
-        {
-          url: image,
-          alt: article.title,
-        },
-      ],
+      ...(hasRealImage
+        ? {
+            images: [
+              {
+                url: image,
+                alt: article.title,
+              },
+            ],
+          }
+        : {}),
     },
     twitter: {
-      card: "summary_large_image",
+      card: hasRealImage ? "summary_large_image" : "summary",
       title: article.title,
       description,
-      images: [image],
+      ...(hasRealImage ? { images: [image] } : {}),
     },
   };
 }
@@ -122,6 +128,7 @@ async function ArticleContent({ params }: ArticlePageProps) {
     ? "/opinion"
     : getCategoryHref(article.category);
   const sectionLabel = article.opinion ? "Opinión" : article.category;
+  const hasRealImage = isRealNewsImage(article.image);
   const relatedPool = articles.filter(
     (item) => item.opinion === article.opinion,
   );
@@ -244,12 +251,14 @@ async function ArticleContent({ params }: ArticlePageProps) {
               className="object-cover"
             />
           </div>
-          <figcaption className="mt-2 flex flex-col gap-1 text-[11px] leading-relaxed text-zinc-500 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-            <span>Imagen ilustrativa de la nota.</span>
-            <span className="shrink-0 uppercase tracking-[0.12em]">
-              Foto: Celiad
-            </span>
-          </figcaption>
+          {hasRealImage && (
+            <figcaption className="mt-2 flex flex-col gap-1 text-[11px] leading-relaxed text-zinc-500 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+              <span>Imagen de la nota.</span>
+              <span className="shrink-0 uppercase tracking-[0.12em]">
+                Foto: fuente
+              </span>
+            </figcaption>
+          )}
         </figure>
 
         <div className="mt-8">

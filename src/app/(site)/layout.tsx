@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 
@@ -12,6 +13,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
         Saltar al contenido
       </a>
 
+      <AutoRefresh />
       <SiteHeader />
 
       <main id="contenido" className="flex-1">

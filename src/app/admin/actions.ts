@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { isCategoryName } from "@/lib/categories";
 import { fromDateTimeLocalValue } from "@/lib/format";
 import { hasUsefulBody } from "@/lib/news-content";
+import { isRealNewsImage, REAL_IMAGE_REQUIRED_MESSAGE } from "@/lib/news-image";
 import { parseSourceLines } from "@/lib/news-sources";
 import {
   extractTags,
@@ -122,14 +123,8 @@ export async function saveNewsAction(
     return fail("Elegí una categoría válida.");
   }
 
-  if (!image) {
-    return fail("Indicá la ruta de una imagen para la noticia.");
-  }
-
-  if (!image.startsWith("/") && !/^https?:\/\//i.test(image)) {
-    return fail(
-      "La imagen tiene que ser una ruta local (por ejemplo /images/economia.jpg) o una URL completa.",
-    );
+  if (!isRealNewsImage(image)) {
+    return fail(REAL_IMAGE_REQUIRED_MESSAGE);
   }
 
   const publishedAt = fromDateTimeLocalValue(publishedAtInput);
@@ -161,13 +156,31 @@ export async function saveNewsAction(
       return fail("La noticia que intentaste editar ya no existe.");
     }
 
-    await updateNews(id, input);
+    try {
+      await updateNews(id, input);
+    } catch (error) {
+      return fail(
+        error instanceof Error
+          ? error.message
+          : "No se pudo guardar la noticia.",
+      );
+    }
+
     await rememberFormSources(sources, { category, title, excerpt });
     revalidatePublicSite();
     redirect("/admin?guardada=actualizada");
   }
 
-  await createNews(input);
+  try {
+    await createNews(input);
+  } catch (error) {
+    return fail(
+      error instanceof Error
+        ? error.message
+        : "No se pudo crear la noticia.",
+    );
+  }
+
   await rememberFormSources(sources, { category, title, excerpt });
   revalidatePublicSite();
   redirect("/admin?guardada=creada");

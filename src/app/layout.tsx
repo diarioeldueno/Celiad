@@ -32,15 +32,17 @@ export const metadata: Metadata = {
   applicationName: "CELIAD",
   icons: {
     icon: [
-      { url: "/icon.jpg", type: "image/jpeg", sizes: "512x512" },
+      // icon.png se genera desde logo-celiad.png y conserva el fondo
+      // transparente para que se vea limpio en la pestaña del navegador.
+      { url: "/icon.png", type: "image/png", sizes: "512x512" },
       {
         url: "/logo-celiad.png",
         type: "image/png",
         sizes: "1024x1024",
       },
     ],
-    shortcut: "/icon.jpg",
-    apple: [{ url: "/icon.jpg", type: "image/jpeg", sizes: "512x512" }],
+    shortcut: "/icon.png",
+    apple: [{ url: "/icon.png", type: "image/png", sizes: "512x512" }],
   },
   openGraph: {
     type: "website",
@@ -87,7 +89,7 @@ const organizationJsonLd = {
     height: 1024,
     caption: "CELIAD",
   },
-  image: `${siteUrl}/icon.jpg`,
+  image: `${siteUrl}/logo-celiad.png`,
   sameAs: [SOCIAL_LINKS.x, SOCIAL_LINKS.instagram],
   publishingPrinciples: `${siteUrl}/quienes-somos`,
   ethicsPolicy: `${siteUrl}/quienes-somos`,

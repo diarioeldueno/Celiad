@@ -1,19 +1,43 @@
-import { CATEGORY_NAMES, isCategoryName } from "./categories";
+import {
+  CATEGORIES,
+  CATEGORY_GUIDE,
+  CATEGORY_NAMES,
+  isCategoryName,
+  type Category,
+} from "./categories";
+import { getDateKey } from "./format";
+import { analyzeImpact, meetsAutoPublishThreshold } from "./impact-score";
 import { createNews, getNews } from "./news";
+import {
+  ARGENTINA_PATTERN,
+  FOREIGN_COUNTRY_PATTERN,
+  inferCategory,
+  resolveCategory,
+} from "./news-category";
+import { isRealNewsImage, REAL_IMAGE_REQUIRED_MESSAGE } from "./news-image";
+import { validateNewsImage } from "./news-image-server";
 import type { NewsArticle, NewsSource } from "./news-types";
 import { extractTags, rememberSources } from "./source-memory";
+
+export type CategoryName = Category["name"];
 
 const FEED_TIMEOUT_MS = 12_000;
 const ARTICLE_TIMEOUT_MS = 16_000;
 const MAX_FEED_BYTES = 2_000_000;
 const MAX_ARTICLE_BYTES = 2_500_000;
 const MAX_ARTICLE_TEXT = 8_000;
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** Ventana ideal de frescura: las últimas 6 horas. */
+export const FRESH_WINDOW_MS = 6 * 60 * 60 * 1000;
+/** Ventana máxima, solo para completar el mínimo diario por sección. */
+export const EXTENDED_WINDOW_MS = 12 * 60 * 60 * 1000;
+/** Una nota es "último momento" si la fuente real tiene menos de 90 minutos. */
+export const BREAKING_FRESH_MS = 90 * 60 * 1000;
 const FUTURE_TOLERANCE_MS = 10 * 60 * 1000;
-const MAX_IMAGES = 3;
-const TEMPERATURE = 0.45;
-const MIN_BODY_WORDS = 300;
+const MAX_IMAGES = 4;
+const TEMPERATURE = 0.4;
+const MIN_BODY_WORDS = 500;
 const AI_TIMEOUT_MS = 75_000;
+const MAX_INGEST_LIMIT = 30;
 
 const BROWSER_HEADERS = {
   Accept:
@@ -27,20 +51,26 @@ const MODEL_CHAIN = [
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
   "gemini-3.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.5-flash",
 ];
 
+type FeedConfig = {
+  name: string;
+  url: string;
+  /** Peso editorial: solo ordena candidatos, nunca se muestra al lector. */
+  weight: number;
+  /**
+   * Sección que sugiere la góndola del feed. La decisión final sigue siendo
+   * de la IA y de las reglas de `resolveCategory`.
+   */
+  sectionHint?: CategoryName;
+};
+
 /**
- * Feeds verificados de medios argentinos de peso. El peso editorial se usa
- * solo para ordenar candidatos: no se publica ni se muestra al lector.
+ * Feeds verificados de medios argentinos de peso, con góndolas por sección
+ * para poder completar el mínimo diario sin depender de la portada general.
  */
-const FEEDS = [
-  {
-    name: "TN",
-    url: "https://tn.com.ar/feed/",
-    weight: 8,
-  },
+const FEEDS: readonly FeedConfig[] = [
+  { name: "TN", url: "https://tn.com.ar/feed/", weight: 8 },
   {
     name: "Infobae",
     url: "https://www.infobae.com/arc/outboundfeeds/rss/",
@@ -86,34 +116,94 @@ const FEEDS = [
     url: "https://www.c5n.com/rss/pages/ultimas-noticias.xml",
     weight: 4,
   },
-] as const;
 
-const FALLBACK_IMAGES: Record<string, string> = {
-  Política:
-    "https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?auto=format&fit=crop&w=1200&q=80",
-  Economía:
-    "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1200&q=80",
-  Internacional:
-    "https://images.unsplash.com/photo-1521295121783-8a321d551ad2?auto=format&fit=crop&w=1200&q=80",
-  Deportes:
-    "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80",
-  Sociedad:
-    "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1200&q=80",
-  Cultura:
-    "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1200&q=80",
-  Educación:
-    "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1200&q=80",
-  Salud:
-    "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=80",
-  Tecnología:
-    "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=80",
-  Ciencia:
-    "https://images.unsplash.com/photo-1507413245164-6160d8298b31?auto=format&fit=crop&w=1200&q=80",
-  "Informes especiales":
-    "https://images.unsplash.com/photo-1495020689067-958852a7765e?auto=format&fit=crop&w=1200&q=80",
-};
-
-type FeedConfig = (typeof FEEDS)[number];
+  // Góndolas por sección. Permiten sostener la cobertura diaria de temas que
+  // no siempre llegan a la portada general.
+  {
+    name: "Infobae Política",
+    url: "https://www.infobae.com/arc/outboundfeeds/rss/category/politica/",
+    weight: 6,
+    sectionHint: "Política",
+  },
+  {
+    name: "Infobae Economía",
+    url: "https://www.infobae.com/arc/outboundfeeds/rss/category/economia/",
+    weight: 6,
+    sectionHint: "Economía",
+  },
+  {
+    name: "Infobae Sociedad",
+    url: "https://www.infobae.com/arc/outboundfeeds/rss/category/sociedad/",
+    weight: 6,
+    sectionHint: "Sociedad",
+  },
+  {
+    name: "Infobae Cultura",
+    url: "https://www.infobae.com/arc/outboundfeeds/rss/category/cultura/",
+    weight: 5,
+    sectionHint: "Cultura",
+  },
+  {
+    name: "Infobae Deportes",
+    url: "https://www.infobae.com/arc/outboundfeeds/rss/category/deportes/",
+    weight: 6,
+    sectionHint: "Deportes",
+  },
+  {
+    name: "Infobae Salud",
+    url: "https://www.infobae.com/arc/outboundfeeds/rss/category/salud/",
+    weight: 5,
+    sectionHint: "Salud",
+  },
+  {
+    name: "Infobae Educación",
+    url: "https://www.infobae.com/arc/outboundfeeds/rss/category/educacion/",
+    weight: 5,
+    sectionHint: "Educación",
+  },
+  {
+    name: "La Nación Tecnología",
+    url: "https://www.lanacion.com.ar/arc/outboundfeeds/rss/category/tecnologia/",
+    weight: 5,
+    sectionHint: "Tecnología",
+  },
+  {
+    name: "La Nación Ciencia",
+    url: "https://www.lanacion.com.ar/arc/outboundfeeds/rss/category/ciencia/",
+    weight: 5,
+    sectionHint: "Ciencia",
+  },
+  {
+    name: "La Nación Salud",
+    url: "https://www.lanacion.com.ar/arc/outboundfeeds/rss/category/salud/",
+    weight: 5,
+    sectionHint: "Salud",
+  },
+  {
+    name: "La Nación Cultura",
+    url: "https://www.lanacion.com.ar/arc/outboundfeeds/rss/category/cultura/",
+    weight: 5,
+    sectionHint: "Cultura",
+  },
+  {
+    name: "Clarín Tecnología",
+    url: "https://www.clarin.com/rss/tecnologia/",
+    weight: 5,
+    sectionHint: "Tecnología",
+  },
+  {
+    name: "Clarín Cultura",
+    url: "https://www.clarin.com/rss/cultura/",
+    weight: 5,
+    sectionHint: "Cultura",
+  },
+  {
+    name: "Clarín Deportes",
+    url: "https://www.clarin.com/rss/deportes/",
+    weight: 5,
+    sectionHint: "Deportes",
+  },
+];
 
 type FeedItem = {
   title: string;
@@ -138,13 +228,16 @@ type ExtractedArticle = {
   description: string;
   text: string;
   images: IngestImage[];
+  /** Fecha real de publicación de la fuente, si la página la declara. */
+  publishedMs: number;
 };
 
 type AiDraft = {
   volanta: string;
   titulo: string;
   bajada: string;
-  categoria: string;
+  categoria: CategoryName;
+  alcance?: "argentina" | "internacional" | "global";
   cuerpo: string;
 };
 
@@ -162,7 +255,18 @@ export type IngestItemReport = {
   title: string;
   source: string;
   slug?: string;
+  category?: CategoryName;
+  score?: number;
   reason?: string;
+};
+
+export type ConsensusTopic = {
+  topic: string;
+  mediaCount: number;
+  feeds: string[];
+  sourceUrl: string;
+  publishedAt: string;
+  score: number;
 };
 
 export type IngestReport = {
@@ -175,6 +279,23 @@ export type IngestReport = {
   skipped: number;
   failed: number;
   items: IngestItemReport[];
+  createdBySection: Partial<Record<CategoryName, number>>;
+  consensus: ConsensusTopic | null;
+};
+
+export type IngestOptions = {
+  /** Cantidad máxima de notas nuevas en esta corrida. */
+  limit?: number;
+  /** Si se indica, solo se procesan estas secciones. */
+  sections?: CategoryName[];
+  /** Objetivo de notas publicadas hoy por sección. */
+  quotas?: Partial<Record<CategoryName, number>>;
+  /** Ventana de frescura. Por defecto, 6 horas. */
+  maxAgeMs?: number;
+  /** Noticias ya cargadas, para evitar una lectura extra. */
+  existing?: NewsArticle[];
+  /** Marca de tiempo límite para dejar de procesar candidatos. */
+  deadline?: number;
 };
 
 const LOW_VALUE_PATTERN =
@@ -555,86 +676,157 @@ async function fetchFeed(feed: FeedConfig) {
   return parseFeed(xml, feed);
 }
 
-function inferCategory(value: string) {
-  const text = normalizeText(value);
+/** Medios distintos: agrupa las góndolas por dominio, no por nombre de feed. */
+function feedMedia(feed: FeedConfig) {
+  try {
+    return new URL(feed.url).hostname.replace(/^www\./, "");
+  } catch {
+    return feed.name;
+  }
+}
 
-  if (
-    /selecci[oó]n argentina|messi|f[uú]tbol|partido|gol|liga profesional|libertadores|sudamericana|champions|premier|la liga|river|boca|racing|independiente|t[eé]nis|rugby|formula 1|automovilismo|b[aá]squet/.test(
-      text,
-    )
-  ) {
-    return "Deportes";
+export async function fetchAllFeedItems() {
+  const results = await Promise.allSettled(FEEDS.map((feed) => fetchFeed(feed)));
+  const items: FeedItem[] = [];
+  let feedsFailed = 0;
+
+  for (const result of results) {
+    if (result.status === "fulfilled") {
+      items.push(...result.value);
+    } else {
+      feedsFailed += 1;
+      console.warn(
+        "[ingesta] Un feed no respondió:",
+        result.reason instanceof Error
+          ? result.reason.message
+          : result.reason,
+      );
+    }
   }
 
-  if (
-    /d[oó]lar|inflaci[oó]n|indec|econom[ií]a|presupuesto|salario|jubilaci[oó]n|tarifa|impuesto|fmi|banco central|mercado|exportaci[oó]n|importaci[oó]n|pobreza|desempleo|inversi[oó]n/.test(
-      text,
-    )
-  ) {
-    return "Economía";
+  return {
+    items,
+    feedsConsulted: FEEDS.length,
+    feedsFailed,
+  };
+}
+
+/**
+ * Detecta el tema que más medios distintos están cubriendo en la ventana
+ * reciente. Es la base para elegir la nota principal de la portada: no manda
+ * el criterio de un solo medio ni el título más llamativo, sino la repetición
+ * del hecho en la agenda periodística.
+ */
+export function detectConsensus(
+  items: FeedItem[],
+  options: { maxAgeMs?: number; minMedia?: number } = {},
+): ConsensusTopic | null {
+  const now = Date.now();
+  const maxAgeMs = options.maxAgeMs ?? EXTENDED_WINDOW_MS;
+  const minMedia = options.minMedia ?? 3;
+  const recent = items.filter(
+    (item) =>
+      isRecentItem(item, now, maxAgeMs) &&
+      item.title.length >= 25 &&
+      !LOW_VALUE_PATTERN.test(`${item.title} ${item.description}`),
+  );
+
+  type Cluster = {
+    representative: string;
+    items: FeedItem[];
+    media: Set<string>;
+  };
+
+  const clusters: Cluster[] = [];
+
+  for (const item of recent) {
+    let best: Cluster | null = null;
+    let bestScore = 0;
+
+    for (const cluster of clusters) {
+      const score = Math.max(
+        titleSimilarity(cluster.representative, item.title),
+        ...cluster.items
+          .slice(-3)
+          .map((entry) => titleSimilarity(entry.title, item.title)),
+      );
+
+      if (score > bestScore) {
+        best = cluster;
+        bestScore = score;
+      }
+    }
+
+    if (best && bestScore >= 0.52) {
+      best.items.push(item);
+      best.media.add(feedMedia(item.feed));
+    } else {
+      clusters.push({
+        representative: item.title,
+        items: [item],
+        media: new Set([feedMedia(item.feed)]),
+      });
+    }
   }
 
-  if (
-    /gobierno|presidente|ministro|congreso|senado|diputad|ley|veto|decreto|elecci[oó]n|gobernador|intendente|pol[ií]tica|oficialismo|oposici[oó]n|casa rosada/.test(
-      text,
-    )
-  ) {
-    return "Política";
+  let top: ConsensusTopic | null = null;
+
+  for (const cluster of clusters) {
+    const mediaCount = cluster.media.size;
+    if (mediaCount < minMedia) continue;
+
+    const newest = cluster.items.reduce((latest, item) =>
+      item.publishedMs > latest.publishedMs ? item : latest,
+    );
+    const argentina = cluster.items.some((item) =>
+      ARGENTINA_PATTERN.test(normalizeText(`${item.title} ${item.description}`)),
+    );
+    const score =
+      mediaCount * 100 +
+      (argentina ? 30 : 0) +
+      Math.max(...cluster.items.map((item) => itemScore(item, now)));
+
+    if (!top || score > top.score) {
+      top = {
+        topic: cluster.representative,
+        mediaCount,
+        feeds: [...cluster.media].sort(),
+        sourceUrl: newest.link,
+        publishedAt: newest.publishedAt,
+        score,
+      };
+    }
   }
 
-  if (
-    /estados unidos|trump|ucrania|rusia|israel|gaza|china|uni[oó]n europea|venezuela|brasil|chile|uruguay|paraguay|bolivia|m[eé]xico|guerra|conflicto internacional|onu|otan/.test(
-      text,
-    )
-  ) {
-    return "Internacional";
-  }
+  return top;
+}
 
-  if (
-    /salud|hospital|vacuna|enfermedad|m[eé]dico|medicamento|epidemia|dengue/.test(
-      text,
-    )
-  ) {
-    return "Salud";
-  }
+/** Consulta los feeds y devuelve el tema de consenso, sin escribir notas. */
+export async function getConsensusTopic(
+  options: { maxAgeMs?: number; minMedia?: number } = {},
+) {
+  const { items } = await fetchAllFeedItems();
+  return detectConsensus(items, options);
+}
 
-  if (
-    /educaci[oó]n|escuela|universidad|docente|estudiante|clase|matr[ií]cula/.test(
-      text,
-    )
-  ) {
-    return "Educación";
-  }
+/**
+ * La sección candidata combina la góndola del feed con el contenido. El feed
+ * solo desempata cuando el texto no da una señal más fuerte: la sección final
+ * la decide la IA y la corrige `resolveCategory`.
+ */
+export function candidateCategory(item: FeedItem): CategoryName {
+  const inferred = inferCategory(`${item.title} ${item.description}`);
+  const hint = item.feed.sectionHint;
 
-  if (
-    /tecnolog[ií]a|inteligencia artificial|celular|internet|software|app|redes sociales|ciber/.test(
-      text,
-    )
-  ) {
-    return "Tecnología";
-  }
+  if (!hint) return isCategoryName(inferred) ? inferred : "Sociedad";
+  if (inferred === "Sociedad" || inferred === hint) return hint;
 
-  if (
-    /ciencia|investigaci[oó]n cient[ií]fica|estudio|descubrimiento|nasa|espacio|arqueolog[ií]a/.test(
-      text,
-    )
-  ) {
-    return "Ciencia";
-  }
-
-  if (
-    /cultura|libro|cine|pel[ií]cula|m[uú]sica|teatro|arte|museo|festival|concierto/.test(
-      text,
-    )
-  ) {
-    return "Cultura";
-  }
-
-  return "Sociedad";
+  return isCategoryName(inferred) ? inferred : hint;
 }
 
 function itemScore(item: FeedItem, now: number) {
   const text = `${item.title} ${item.description}`;
+  const normalized = normalizeText(text);
   const ageHours = Math.max(0, (now - item.publishedMs) / 3_600_000);
   let score = item.feed.weight + Math.max(0, 6 - ageHours / 4);
 
@@ -642,15 +834,30 @@ function itemScore(item: FeedItem, now: number) {
     if (pattern.test(text)) score += weight;
   }
 
+  // Prioridad argentina explícita: un hecho local manda sobre una cobertura
+  // del exterior, salvo que esta última tenga un impacto global evidente.
+  const argentina = ARGENTINA_PATTERN.test(normalized);
+  const foreign = FOREIGN_COUNTRY_PATTERN.test(normalized);
+
+  if (argentina) score += 14;
+  else if (foreign) score -= 5;
+
   if (LOW_VALUE_PATTERN.test(text)) score -= 20;
   if (item.title.length < 25) score -= 2;
+  if (item.feed.sectionHint && candidateCategory(item) === item.feed.sectionHint) {
+    score += 2;
+  }
 
   return score;
 }
 
-function isRecentItem(item: FeedItem, now: number) {
+function isRecentItem(
+  item: FeedItem,
+  now: number,
+  maxAgeMs = FRESH_WINDOW_MS,
+) {
   return (
-    item.publishedMs >= now - MAX_AGE_MS &&
+    item.publishedMs >= now - maxAgeMs &&
     item.publishedMs <= now + FUTURE_TOLERANCE_MS
   );
 }
@@ -676,7 +883,31 @@ function isDuplicateOfExisting(
   });
 }
 
-function selectCandidates(items: FeedItem[], existing: NewsArticle[]) {
+/** Busca la nota publicada que mejor representa un tema de consenso. */
+export function findArticleForTopic(articles: NewsArticle[], topic: string) {
+  let best: NewsArticle | null = null;
+  let bestScore = 0;
+
+  for (const article of articles) {
+    const score = Math.max(
+      titleSimilarity(article.title, topic),
+      titleSimilarity(article.excerpt, topic) * 0.6,
+    );
+
+    if (score > bestScore) {
+      best = article;
+      bestScore = score;
+    }
+  }
+
+  return best && bestScore >= 0.42 ? { article: best, score: bestScore } : null;
+}
+
+function selectCandidates(
+  items: FeedItem[],
+  existing: NewsArticle[],
+  options: { maxAgeMs?: number } = {},
+) {
   const seenUrls = new Set<string>();
   const seenTitles: string[] = [];
   const unique: FeedItem[] = [];
@@ -693,8 +924,10 @@ function selectCandidates(items: FeedItem[], existing: NewsArticle[]) {
   }
 
   const now = Date.now();
+  const maxAgeMs = options.maxAgeMs ?? FRESH_WINDOW_MS;
+
   return unique
-    .filter((item) => isRecentItem(item, now))
+    .filter((item) => isRecentItem(item, now, maxAgeMs))
     .filter(
       (item) =>
         !isDuplicateOfExisting(item.title, item.link, existing) &&
@@ -865,6 +1098,76 @@ function metaContent(raw: string, property: string) {
   }
 
   return "";
+}
+
+function collectJsonLdDates(value: unknown, output: string[]) {
+  if (!value) return;
+
+  if (typeof value === "string") return;
+  if (Array.isArray(value)) {
+    for (const item of value) collectJsonLdDates(item, output);
+    return;
+  }
+  if (typeof value !== "object") return;
+
+  const record = value as Record<string, unknown>;
+  for (const key of ["datePublished", "dateCreated"]) {
+    if (typeof record[key] === "string") {
+      output.push(record[key] as string);
+    }
+  }
+
+  if (record["@graph"]) collectJsonLdDates(record["@graph"], output);
+}
+
+/**
+ * Toma la fecha real de publicación que declara la página de origen. El
+ * `pubDate` del feed suele actualizarse cuando el medio reescribe la nota, así
+ * que lo usamos solo como respaldo.
+ */
+function readPublishedMs(raw: string, fallback: number) {
+  const now = Date.now();
+  const values: string[] = [];
+
+  // No se usa `article:modified_time`: un medio puede reeditar una nota vieja
+  // y hacerla pasar por fresca. La ventana se controla con la publicación.
+  for (const property of [
+    "article:published_time",
+    "datePublished",
+    "dateCreated",
+  ]) {
+    const value = metaContent(raw, property);
+    if (value) values.push(value);
+  }
+
+  for (const script of raw.matchAll(
+    /<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi,
+  )) {
+    try {
+      const parsed: unknown = JSON.parse(script[1]);
+      const dates: string[] = [];
+      collectJsonLdDates(parsed, dates);
+      values.push(...dates);
+    } catch {
+      // Un JSON-LD roto no invalida la nota.
+    }
+  }
+
+  for (const match of raw.matchAll(/<time\b[^>]*\bdatetime\s*=\s*["']([^"']+)["']/gi)) {
+    values.push(match[1]);
+  }
+
+  for (const value of values) {
+    const ms = new Date(value).getTime();
+
+    // Se devuelve también una fecha vieja: así la comprobación de frescura de
+    // `ingestOne` puede descartar la nota en vez de caer al `pubDate` del feed.
+    if (Number.isFinite(ms) && ms >= Date.UTC(2000, 0, 1) && ms <= now + FUTURE_TOLERANCE_MS) {
+      return ms;
+    }
+  }
+
+  return fallback;
 }
 
 function collectJsonLdImages(value: unknown, output: string[]) {
@@ -1047,6 +1350,7 @@ async function fetchArticle(item: FeedItem): Promise<ExtractedArticle> {
     description,
     text,
     images: extractImages(raw, finalUrl.toString(), extractedTitle || item.title),
+    publishedMs: readPublishedMs(raw, item.publishedMs),
   };
 }
 
@@ -1112,7 +1416,7 @@ function stripForbiddenBody(raw: string) {
 function buildPrompt(
   item: FeedItem,
   article: ExtractedArticle,
-  inferredCategory: string,
+  inferredCategory: CategoryName,
 ) {
   return `Sos redactor/a senior de CELIAD, un diario digital argentino de política, economía y actualidad. Tu trabajo es reescribir desde cero la noticia que sigue con el rigor, el ritmo y la precisión de una mesa de cierre de un diario argentino de primera línea (TN, La Nación, Infobae, El Destape, Página/12).
 
@@ -1124,7 +1428,8 @@ REGLAS INQUEBRANTABLES
 5. No copies frases textuales de más de 8 palabras. Reescribí con palabras propias, sin cambiar el sentido.
 6. No menciones al medio de origen, su marca, su URL ni escribas "según TN", "según Infobae" o similares.
 7. No agregues enlaces, URLs, una sección de "Fuentes" ni una lista final. Las fuentes se guardan internamente.
-8. Si el material no alcanza para una nota extensa, escribí una nota más breve y precisa. No rellenes con generalidades.
+8. No insertes imágenes ni epígrafes dentro del cuerpo. La foto principal se elige aparte y tiene que ser real.
+9. Si el material no alcanza para una nota extensa, escribí una nota más breve y precisa. No rellenes con generalidades.
 
 ESTILO
 - Pirámide invertida real: el primer párrafo lleva el dato más fuerte y responde qué pasó, quién, cuándo, dónde y por qué importa. Sin introducciones generales.
@@ -1136,12 +1441,18 @@ ESTILO
 
 ESTRUCTURA
 - volanta: 2 a 5 palabras, sin punto final.
-- titulo: entre 45 y 100 caracteres, informativo y directo, con un dato concreto. Sin clickbait.
+- titulo: entre 45 y 110 caracteres, informativo y directo, con un dato concreto. Si el material trae una cifra, monto, cantidad, fecha o edad, incluila en el título. Sin clickbait y sin inventar números.
 - bajada: 2 o 3 líneas (180 a 320 letras) con lo central y por qué importa. No repitas el título.
 - cuerpo: entre 550 y 800 palabras de párrafos. No cuentes subtítulos.
 - Un subtítulo cada 2 o 3 párrafos con el formato exacto "## Texto del subtítulo".
 - Párrafos separados por una línea en blanco. No uses listas, tablas, HTML ni imágenes.
 - Categoría: elegí una sola de esta lista: ${CATEGORY_NAMES.join(", ")}. La categoría sugerida por el tema es "${inferredCategory}", pero corregila si el texto indica otra.
+- "Informes especiales" queda reservada para archivo, efemérides, historia o aniversarios. No la uses para una noticia de actualidad.
+- alcance: "argentina" si el hecho ocurre en la Argentina o está centrado en el país; "internacional" si ocurre o está centrado en otro país; "global" solo si es un tema realmente mundial con impacto directo y evidente en la Argentina.
+- Para un diario argentino, toda noticia ocurrida fuera del país va a "Internacional", salvo que tenga un ángulo argentino directo y evidente. No la disfraces de Política, Economía o Sociedad argentina.
+
+GUÍA DE SECCIONES
+${CATEGORY_GUIDE}
 
 MATERIAL DE TRABAJO
 Título original de referencia (no copiar): ${item.title}
@@ -1152,7 +1463,7 @@ Texto de la nota original:
 ${article.text}
 """
 
-Devolvé únicamente un objeto JSON con las claves volanta, titulo, bajada, categoria y cuerpo.`;
+Devolvé únicamente un objeto JSON con las claves volanta, titulo, bajada, categoria, alcance y cuerpo.`;
 }
 
 function normalizeDraft(
@@ -1175,14 +1486,32 @@ function normalizeDraft(
     typeof draft.categoria === "string" ? draft.categoria.trim() : "";
   const rawVolanta =
     typeof draft.volanta === "string" ? draft.volanta.trim() : "";
+  const rawAlcance =
+    typeof draft.alcance === "string" ? draft.alcance.trim() : "";
+  const alcance =
+    rawAlcance === "argentina" ||
+    rawAlcance === "internacional" ||
+    rawAlcance === "global"
+      ? rawAlcance
+      : undefined;
 
   const cuerpo = stripForbiddenBody(rawCuerpo.slice(0, 24_000));
   const words = wordCount(plainBodyText(cuerpo));
-  const categoria = isCategoryName(rawCategoria)
+  const inferred = isCategoryName(rawCategoria)
     ? rawCategoria
     : inferCategory(
         `${rawCategoria} ${item.title} ${article.description} ${article.text.slice(0, 2_000)}`,
       );
+  const resolution = resolveCategory({
+    category: inferred,
+    title: titulo || item.title,
+    excerpt: rawBajada || article.description,
+    body: cuerpo,
+    alcance,
+  });
+  const categoria: CategoryName = isCategoryName(resolution.category)
+    ? resolution.category
+    : "Sociedad";
 
   if (!titulo || !cuerpo || words < MIN_BODY_WORDS) {
     throw new Error(
@@ -1198,6 +1527,7 @@ function normalizeDraft(
     titulo: titulo.slice(0, 180),
     bajada,
     categoria,
+    alcance,
     cuerpo,
   };
 }
@@ -1236,14 +1566,26 @@ async function requestGemini(input: {
             titulo: { type: "STRING" },
             bajada: { type: "STRING" },
             categoria: { type: "STRING", enum: CATEGORY_NAMES },
+            alcance: {
+              type: "STRING",
+              enum: ["argentina", "internacional", "global"],
+            },
             cuerpo: { type: "STRING" },
           },
-          required: ["volanta", "titulo", "bajada", "categoria", "cuerpo"],
+          required: [
+            "volanta",
+            "titulo",
+            "bajada",
+            "categoria",
+            "alcance",
+            "cuerpo",
+          ],
           propertyOrdering: [
             "volanta",
             "titulo",
             "bajada",
             "categoria",
+            "alcance",
             "cuerpo",
           ],
         },
@@ -1292,7 +1634,7 @@ async function requestGemini(input: {
 async function writeWithAi(
   item: FeedItem,
   article: ExtractedArticle,
-  inferredCategory: string,
+  inferredCategory: CategoryName,
 ): Promise<AiDraft> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
@@ -1426,42 +1768,113 @@ function insertInlineImages(body: string, images: IngestImage[]) {
     .join("\n\n");
 }
 
-async function ingestOne(item: FeedItem, existing: NewsArticle[]) {
-  const category = inferCategory(`${item.title} ${item.description}`);
+type IngestOneResult = IngestItemReport & { article?: NewsArticle };
+
+function isBreakingFresh(publishedMs: number) {
+  const age = Date.now() - publishedMs;
+  return age >= 0 && age <= BREAKING_FRESH_MS;
+}
+
+async function ingestOne(
+  item: FeedItem,
+  existing: NewsArticle[],
+  options: { maxAgeMs?: number } = {},
+): Promise<IngestOneResult> {
   const article = await fetchArticle(item);
+  const maxAgeMs = options.maxAgeMs ?? FRESH_WINDOW_MS;
+
+  // La fecha del feed puede ser la de actualización. La página de origen es la
+  // que manda: si publicó la nota fuera de la ventana, no se publica.
+  if (article.publishedMs < Date.now() - maxAgeMs) {
+    return {
+      status: "skipped",
+      title: article.title,
+      source: article.url,
+      reason: `La fuente publicó la nota hace más de ${Math.round(
+        maxAgeMs / 3_600_000,
+      )} horas; queda fuera de la ventana de frescura.`,
+    };
+  }
 
   if (
     isDuplicateOfExisting(article.title, article.url, existing) ||
     isDuplicateOfExisting(item.title, item.link, existing)
   ) {
     return {
-      status: "skipped" as const,
+      status: "skipped",
       title: article.title,
       source: article.url,
       reason: "Ya existe una nota con el mismo tema o la misma fuente.",
     };
   }
 
-  const draft = await writeWithAi(item, article, category);
+  const draft = await writeWithAi(item, article, candidateCategory(item));
 
   // Segunda barrera: dos medios pueden cubrir el mismo hecho con títulos
   // distintos. Comparamos también el título reescrito antes de publicar.
   if (isDuplicateOfExisting(draft.titulo, article.url, existing)) {
     return {
-      status: "skipped" as const,
+      status: "skipped",
       title: draft.titulo,
       source: article.url,
+      category: draft.categoria,
       reason: "El tema ya está cubierto por otra nota publicada.",
     };
   }
 
-  const mainImage =
-    article.images[0]?.src ??
-    FALLBACK_IMAGES[draft.categoria] ??
-    FALLBACK_IMAGES.Sociedad;
-  const inlineImages = article.images.slice(1, 3);
+  // La foto principal tiene que ser real y responder. Se valida contra el
+  // archivo o el CDN de la fuente antes de crear la nota. Sin foto válida no
+  // hay publicación automática: se descarta y se informa el motivo.
+  const validatedImages: IngestImage[] = [];
+
+  for (const image of article.images) {
+    if (validatedImages.length >= 3) break;
+    if (!isRealNewsImage(image.src)) continue;
+
+    const validation = await validateNewsImage(image.src, {
+      referer: article.url,
+    });
+
+    if (validation.ok) validatedImages.push(image);
+  }
+
+  if (validatedImages.length === 0) {
+    return {
+      status: "skipped",
+      title: draft.titulo,
+      source: article.url,
+      category: draft.categoria,
+      reason: REAL_IMAGE_REQUIRED_MESSAGE,
+    };
+  }
+
+  const mainImage = validatedImages[0].src;
+  const inlineImages = validatedImages.slice(1, 3);
   const body = insertInlineImages(draft.cuerpo, inlineImages);
   const sources: NewsSource[] = [{ title: article.title, url: article.url }];
+  const breaking = isBreakingFresh(article.publishedMs);
+  const impact = analyzeImpact({
+    title: draft.titulo,
+    excerpt: draft.bajada,
+    body,
+    image: mainImage,
+    category: draft.categoria,
+    breaking,
+    sources,
+    publishedAt: new Date().toISOString(),
+  });
+
+  if (!meetsAutoPublishThreshold(impact.score)) {
+    return {
+      status: "skipped",
+      title: draft.titulo,
+      source: article.url,
+      category: draft.categoria,
+      score: impact.score,
+      reason: `Impacto ${impact.score}/100: no supera el umbral estricto de 90 para publicarse automáticamente.`,
+    };
+  }
+
   const created = await createNews({
     title: draft.titulo,
     volanta: draft.volanta,
@@ -1474,7 +1887,7 @@ async function ingestOne(item: FeedItem, existing: NewsArticle[]) {
     author: "Redacción CELIAD",
     featured: false,
     sectionFeatured: false,
-    breaking: false,
+    breaking,
     opinion: false,
     showOnHome: true,
     showInSection: true,
@@ -1491,69 +1904,171 @@ async function ingestOne(item: FeedItem, existing: NewsArticle[]) {
   });
 
   return {
-    status: "created" as const,
+    status: "created",
     title: created.title,
     source: article.url,
     slug: created.slug,
+    category: draft.categoria,
+    score: impact.score,
+    article: created,
   };
 }
 
-export async function ingestNews(options: { limit?: number } = {}) {
-  const limit = Math.min(5, Math.max(1, Math.round(options.limit ?? 2)));
-  const [existing, feedResults] = await Promise.all([
-    getNews(),
-    Promise.allSettled(FEEDS.map((feed) => fetchFeed(feed))),
-  ]);
-  const items: FeedItem[] = [];
-  let feedsFailed = 0;
+/**
+ * Intenta publicar el tema que repiten varios medios cuando todavía no tiene
+ * una nota propia. Se usa para la nota principal de la portada: si el consenso
+ * existe pero CELIAD no lo cubrió, la edición va a la fuente y lo redacta con
+ * las mismas reglas (imagen real, umbral > 90 y sección corregida).
+ */
+export async function ingestConsensusTopic(
+  topic: ConsensusTopic,
+  existing: NewsArticle[],
+  options: { maxAgeMs?: number } = {},
+): Promise<IngestItemReport> {
+  let feed: FeedConfig;
 
-  for (const result of feedResults) {
-    if (result.status === "fulfilled") {
-      items.push(...result.value);
-    } else {
-      feedsFailed += 1;
-      console.warn(
-        "[ingesta] Un feed no respondió:",
-        result.reason instanceof Error
-          ? result.reason.message
-          : result.reason,
-      );
+  try {
+    const url = new URL(topic.sourceUrl);
+    feed = {
+      name: url.hostname.replace(/^www\./, ""),
+      url: topic.sourceUrl,
+      weight: 10,
+    };
+  } catch {
+    return {
+      status: "error",
+      title: topic.topic,
+      source: topic.sourceUrl,
+      reason: "La fuente del tema de consenso no tiene una URL válida.",
+    };
+  }
+
+  const publishedMs = new Date(topic.publishedAt).getTime();
+  const item: FeedItem = {
+    title: topic.topic,
+    link: topic.sourceUrl,
+    description: "",
+    publishedAt: topic.publishedAt,
+    publishedMs: Number.isFinite(publishedMs) ? publishedMs : Date.now(),
+    feed,
+  };
+  const { article, ...report } = await ingestOne(item, existing, {
+    maxAgeMs: options.maxAgeMs,
+  });
+
+  // El reporte de ingesta no incluye el objeto completo de la nota.
+  if (article && !report.slug) report.slug = article.slug;
+
+  return report;
+}
+
+export async function ingestNews(options: IngestOptions = {}) {
+  const limit = Math.min(
+    MAX_INGEST_LIMIT,
+    Math.max(1, Math.round(options.limit ?? 2)),
+  );
+  const maxAgeMs = options.maxAgeMs ?? FRESH_WINDOW_MS;
+  const [existing, feedData] = await Promise.all([
+    options.existing ?? getNews(),
+    fetchAllFeedItems(),
+  ]);
+  const { items, feedsConsulted, feedsFailed } = feedData;
+  const now = Date.now();
+  const todayKey = getDateKey(new Date(now));
+  const publishedToday = new Map<CategoryName, number>();
+
+  for (const article of existing) {
+    if (article.opinion) continue;
+    if (!article.showOnHome && !article.showInSection) continue;
+    if (getDateKey(article.publishedAt) !== todayKey) continue;
+    if (!isCategoryName(article.category)) continue;
+    publishedToday.set(
+      article.category,
+      (publishedToday.get(article.category) ?? 0) + 1,
+    );
+  }
+
+  const remaining = new Map<CategoryName, number>();
+
+  if (options.quotas) {
+    for (const category of CATEGORIES) {
+      const target = options.quotas[category.name];
+      if (typeof target !== "number") continue;
+      const current = publishedToday.get(category.name) ?? 0;
+      remaining.set(category.name, Math.max(0, target - current));
     }
   }
 
-  const now = Date.now();
-  const recentItems = items.filter((item) => isRecentItem(item, now));
-  const candidates = selectCandidates(items, existing);
+  const allowedSections = options.sections
+    ? new Set<CategoryName>(options.sections)
+    : null;
+  const candidates = selectCandidates(items, existing, { maxAgeMs }).filter(
+    (item) => {
+      const category = candidateCategory(item);
+      if (allowedSections && !allowedSections.has(category)) return false;
+      if (remaining.size > 0 && (remaining.get(category) ?? 0) <= 0) {
+        return false;
+      }
+      return true;
+    },
+  );
+  const recentItems = items.filter((item) => isRecentItem(item, now, maxAgeMs));
   const report: IngestReport = {
     generatedAt: new Date().toISOString(),
-    feedsConsulted: FEEDS.length,
+    feedsConsulted,
     feedsFailed,
     recentItems: recentItems.length,
-    selected: Math.min(candidates.length, limit * 3),
+    selected: candidates.length,
     created: 0,
     skipped: 0,
     failed: 0,
     items: [],
+    createdBySection: {},
+    consensus: detectConsensus(items),
   };
   const workingExisting = [...existing];
+  const maxAttempts = Math.max(limit * 3, 15);
+  let attempts = 0;
 
   for (const candidate of candidates) {
     if (report.created >= limit) break;
-    if (report.items.length >= limit * 3) break;
+    if (attempts >= maxAttempts) break;
+    if (options.deadline && Date.now() >= options.deadline) break;
+
+    const category = candidateCategory(candidate);
+    if (remaining.size > 0 && (remaining.get(category) ?? 0) <= 0) {
+      continue;
+    }
+
+    attempts += 1;
 
     try {
-      const result = await ingestOne(candidate, workingExisting);
+      const result = await ingestOne(candidate, workingExisting, {
+        maxAgeMs,
+      });
+      const { article, ...itemReport } = result;
 
       if (result.status === "created") {
         report.created += 1;
-        const created = await getNews();
-        const latest = created.find((article) => article.slug === result.slug);
-        if (latest) workingExisting.unshift(latest);
+
+        if (result.category) {
+          report.createdBySection[result.category] =
+            (report.createdBySection[result.category] ?? 0) + 1;
+        }
+
+        if (remaining.size > 0 && result.category) {
+          remaining.set(
+            result.category,
+            Math.max(0, (remaining.get(result.category) ?? 1) - 1),
+          );
+        }
+
+        if (article) workingExisting.unshift(article);
       } else {
         report.skipped += 1;
       }
 
-      report.items.push(result);
+      report.items.push(itemReport);
     } catch (error) {
       report.failed += 1;
       report.items.push({

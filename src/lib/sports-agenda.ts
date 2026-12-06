@@ -4,11 +4,18 @@ import { AR_TIME_ZONE, getDateKey, getInitials } from "./format";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const AGENDA_BACKUP_FILE = path.join(DATA_DIR, "agenda-cache.json");
-const CACHE_TTL_MS = 60 * 60 * 1000;
+/** La agenda sin partidos en vivo se refresca cada 5 minutos. */
+const CACHE_TTL_MS = 5 * 60 * 1000;
+/** Con partidos en vivo, el minuto tiene que estar fresco. */
+const LIVE_CACHE_TTL_MS = 45 * 1000;
 const REQUEST_TIMEOUT_MS = 12_000;
 const REQUEST_SPACING_MS = 350;
-const MAX_MATCHES = 6;
-const MIN_MATCHES = 4;
+const MAX_MATCHES = 8;
+const MIN_MATCHES = 6;
+
+/** Reconoce competiciones femeninas aunque la liga no esté en la lista. */
+const WOMEN_PATTERN =
+  /women|femenin|femenina|femenino|\bwsl\b|\bnwsl\b|liga f\b|frauen|premi[eè]re ligue|shebelieves/i;
 
 const BROWSER_HEADERS = {
   Accept: "application/json,text/plain,*/*",
@@ -26,6 +33,8 @@ type LeagueConfig = {
   argentinaOnly?: boolean;
   /** Solo se muestra en instancias decisivas (finales, playoffs, reducido). */
   decisiveOnly?: boolean;
+  /** Competición de fútbol femenino: se etiqueta de forma explícita. */
+  women?: boolean;
 };
 
 type TrackedLeague = LeagueConfig & {
@@ -45,6 +54,81 @@ const BIG_TEAM_PATTERN =
  * sidebar muestre solo partidos con peso editorial.
  */
 const TRACKED_LEAGUES: TrackedLeague[] = [
+  // Fútbol femenino. Va primero para que una competición femenina no se
+  // confunda con la masculina del mismo país.
+  {
+    id: "eng.w.1",
+    name: "Women's Super League",
+    priority: 84,
+    aliases: /women'?s super league|barclays women|^wsl$/i,
+    women: true,
+  },
+  {
+    id: "esp.w.1",
+    name: "Liga F",
+    priority: 82,
+    aliases: /liga f\b|spanish liga f|women'?s iberdrola/i,
+    women: true,
+  },
+  {
+    id: "uefa.uwcl",
+    name: "Champions League Femenina",
+    priority: 86,
+    aliases: /uefa women'?s champions|women'?s champions league/i,
+    women: true,
+  },
+  {
+    id: "arg.w.1",
+    name: "Primera División Femenina",
+    priority: 85,
+    aliases:
+      /argentine women|primera divisi[oó]n femenina argentina|f[uú]tbol femenino argentino|torneo femenino/i,
+    women: true,
+  },
+  {
+    id: "bra.w.1",
+    name: "Brasileirão Femenino",
+    priority: 74,
+    aliases: /brasileir[aã]o feminino|brazilian women|s[eé]rie a1 feminino/i,
+    women: true,
+  },
+  {
+    id: "ger.w.1",
+    name: "Bundesliga Femenina",
+    priority: 76,
+    aliases: /frauen-?bundesliga|women'?s bundesliga/i,
+    women: true,
+  },
+  {
+    id: "ita.w.1",
+    name: "Serie A Femenina",
+    priority: 74,
+    aliases: /serie a women|women'?s serie a|serie a femminile/i,
+    women: true,
+  },
+  {
+    id: "fra.w.1",
+    name: "Première Ligue",
+    priority: 74,
+    aliases: /premi[eè]re ligue|division 1 f[eé]minine|french women/i,
+    women: true,
+  },
+  {
+    id: "usa.nwsl",
+    name: "NWSL",
+    priority: 72,
+    aliases: /national women'?s soccer league|^nwsl$/i,
+    women: true,
+  },
+  {
+    id: "conmebol.libertadores.women",
+    name: "Libertadores Femenina",
+    priority: 80,
+    aliases: /libertadores femenina|women'?s libertadores/i,
+    women: true,
+  },
+
+  // Fútbol argentino.
   {
     id: "arg.1",
     name: "Liga Profesional",
@@ -55,9 +139,8 @@ const TRACKED_LEAGUES: TrackedLeague[] = [
   {
     id: "arg.2",
     name: "Primera Nacional",
-    priority: 92,
-    aliases: /primera nacional/i,
-    decisiveOnly: true,
+    priority: 72,
+    aliases: /primera nacional|primera b nacional/i,
   },
   {
     id: "arg.copa",
@@ -71,6 +154,8 @@ const TRACKED_LEAGUES: TrackedLeague[] = [
     priority: 95,
     aliases: /supercopa argentina|supercopa de argentina/i,
   },
+
+  // Copas continentales.
   {
     id: "conmebol.libertadores",
     name: "Copa Libertadores",
@@ -91,6 +176,20 @@ const TRACKED_LEAGUES: TrackedLeague[] = [
     aliases: /uefa champions league|uefa champions/i,
   },
   {
+    id: "uefa.europa",
+    name: "Europa League",
+    priority: 80,
+    aliases: /uefa europa league|europa league/i,
+  },
+  {
+    id: "uefa.conference",
+    name: "Conference League",
+    priority: 74,
+    aliases: /uefa conference league|conference league/i,
+  },
+
+  // Ligas europeas y americanas de primera línea.
+  {
     id: "eng.1",
     name: "Premier League",
     priority: 82,
@@ -102,6 +201,56 @@ const TRACKED_LEAGUES: TrackedLeague[] = [
     priority: 80,
     aliases: /spanish laliga|spanish la liga|spanish primera|^laliga$|^la liga$/i,
   },
+  {
+    id: "ita.1",
+    name: "Serie A",
+    priority: 78,
+    aliases: /italian serie a|^serie a$|serie a tim/i,
+  },
+  {
+    id: "ger.1",
+    name: "Bundesliga",
+    priority: 77,
+    aliases: /german bundesliga|^bundesliga$|1\. bundesliga/i,
+  },
+  {
+    id: "fra.1",
+    name: "Ligue 1",
+    priority: 76,
+    aliases: /french ligue 1|^ligue 1$|ligue 1 mcdonald/i,
+  },
+  {
+    id: "mex.1",
+    name: "Liga MX",
+    priority: 75,
+    aliases: /mexican liga mx|^liga mx$|liga bbva mx/i,
+  },
+  {
+    id: "bra.1",
+    name: "Brasileirão",
+    priority: 74,
+    aliases: /brazilian serie a|brasileir[aã]o s[eé]rie a|^brasileir[aã]o$/i,
+  },
+  {
+    id: "por.1",
+    name: "Primeira Liga",
+    priority: 72,
+    aliases: /portuguese primeira liga|primeira liga|liga portugal/i,
+  },
+  {
+    id: "ned.1",
+    name: "Eredivisie",
+    priority: 70,
+    aliases: /dutch eredivisie|eredivisie/i,
+  },
+  {
+    id: "usa.1",
+    name: "MLS",
+    priority: 68,
+    aliases: /major league soccer|^mls$|mls regular season/i,
+  },
+
+  // Selección argentina y torneos de selecciones.
   {
     id: "fifa.worldq.conmebol",
     name: "Eliminatorias",
@@ -140,9 +289,18 @@ const TOP_INTERNATIONAL_LEAGUES = TRACKED_LEAGUES.filter(
   (league) =>
     league.id === "eng.1" ||
     league.id === "esp.1" ||
+    league.id === "ita.1" ||
+    league.id === "ger.1" ||
+    league.id === "fra.1" ||
+    league.id === "mex.1" ||
+    league.id === "bra.1" ||
     league.id === "conmebol.libertadores" ||
     league.id === "conmebol.sudamericana" ||
-    league.id === "uefa.champions",
+    league.id === "uefa.champions" ||
+    league.id === "uefa.europa" ||
+    league.id === "eng.w.1" ||
+    league.id === "esp.w.1" ||
+    league.id === "uefa.uwcl",
 );
 
 export type AgendaTeam = {
@@ -156,6 +314,7 @@ export type AgendaMatch = {
   id: string;
   league: string;
   priority: number;
+  women: boolean;
   date: string;
   dateKey: string;
   isToday: boolean;
@@ -163,6 +322,10 @@ export type AgendaMatch = {
   timeLabel: string;
   status: "pre" | "in" | "post";
   statusLabel: string;
+  /** Reloj exacto que publica ESPN, por ejemplo 45' o 90'+6'. */
+  liveMinute: string;
+  /** Valor crudo de ESPN para depuración y por si cambia el formato. */
+  displayClock: string;
   home: AgendaTeam;
   away: AgendaTeam;
   homeScore: string;
@@ -210,6 +373,7 @@ type EspnEvent = {
     notes?: { headline?: string }[];
     series?: { summary?: string };
     status?: {
+      displayClock?: string;
       type?: {
         state?: string;
         shortDetail?: string;
@@ -331,9 +495,17 @@ function parseEvent(event: EspnEvent, league: LeagueConfig): AgendaMatch | null 
   const state = competition.status?.type?.state;
   const status = state === "in" ? "in" : state === "post" ? "post" : "pre";
   const timeLabel = formatTimeLabel(date);
+  const displayClock = competition.status?.displayClock?.trim() ?? "";
+  const shortDetail = competition.status?.type?.shortDetail?.trim() ?? "";
+  const liveMinute =
+    status === "in"
+      ? displayClock ||
+        (/^(?:ht|et)$/i.test(shortDetail) ? "Entretiempo" : shortDetail) ||
+        "En juego"
+      : "";
   const statusLabel =
     status === "in"
-      ? "En juego"
+      ? liveMinute
       : status === "post"
         ? "Finalizado"
         : timeLabel;
@@ -352,6 +524,7 @@ function parseEvent(event: EspnEvent, league: LeagueConfig): AgendaMatch | null 
       `${league.id}-${date}-${home.team.displayName}-${away.team.displayName}`,
     league: league.name,
     priority: league.priority,
+    women: league.women === true,
     date,
     dateKey: getDateKey(date),
     isToday: false,
@@ -359,6 +532,8 @@ function parseEvent(event: EspnEvent, league: LeagueConfig): AgendaMatch | null 
     timeLabel,
     status,
     statusLabel,
+    liveMinute,
+    displayClock,
     home: toTeam(home.team),
     away: toTeam(away.team),
     homeScore: status === "pre" ? "" : (home.score ?? "").trim(),
@@ -411,6 +586,7 @@ function trackedLeagueForLabel(label: string, event: EspnEvent) {
     id: tracked.id,
     name: tracked.name,
     priority: tracked.priority,
+    women: tracked.women === true || WOMEN_PATTERN.test(value),
   } satisfies LeagueConfig;
 }
 
@@ -424,7 +600,8 @@ function matchWeight(match: AgendaMatch) {
     BIG_TEAM_PATTERN.test(team),
   ).length;
 
-  return match.priority + bigTeams * 4;
+  // Un partido en juego manda: el lector quiere ver el minuto y el resultado.
+  return match.priority + bigTeams * 4 + (match.status === "in" ? 8 : 0);
 }
 
 /**
@@ -570,22 +747,36 @@ function selectMatches(matches: AgendaMatch[], todayKey: string) {
     return true;
   }
 
-  if (today.length > 0) {
-    // La jornada de hoy manda. Damos más lugar al fútbol argentino y como
-    // máximo dos partidos por liga internacional para no saturar el sidebar.
+  // La jornada de hoy manda: se muestran al menos seis partidos si existen.
+  // Primero con un tope por liga para no saturar el sidebar y, si todavía no
+  // llegamos al mínimo, se amplía el tope antes de recurrir a los próximos.
+  for (const match of today) {
+    add(match, match.priority >= 90 ? 3 : 2);
+  }
+
+  if (selected.length < MIN_MATCHES) {
     for (const match of today) {
-      add(match, match.priority >= 90 ? 3 : 2);
-    }
-  } else {
-    // Si hoy no hay actividad, mostramos hasta cuatro próximos partidos con
-    // prioridad para el fútbol argentino y la Selección.
-    for (const match of upcoming) {
-      add(match, 2);
-      if (selected.length >= 4) break;
+      add(match, 4);
+      if (selected.length >= MIN_MATCHES) break;
     }
   }
 
-  return sortMatches(selected, todayKey);
+  // Si hoy no hay suficientes partidos, completamos con la próxima jornada.
+  if (selected.length < MIN_MATCHES) {
+    for (const match of upcoming) {
+      add(match, 2);
+      if (selected.length >= MIN_MATCHES) break;
+    }
+  }
+
+  if (selected.length < MIN_MATCHES) {
+    for (const match of upcoming) {
+      add(match, 4);
+      if (selected.length >= MIN_MATCHES) break;
+    }
+  }
+
+  return sortMatches(selected, todayKey).slice(0, MAX_MATCHES);
 }
 
 async function readBackupAgenda() {
@@ -640,11 +831,13 @@ async function buildAgenda(): Promise<SportsAgenda> {
   // 2) Próximos partidos argentinos, para priorizar la agenda local cuando
   // hoy no hay actividad. Se consultan de a uno y con una pausa breve.
   for (const league of ARGENTINE_LEAGUES) {
+    if (byId.size >= MIN_MATCHES) break;
     addMatches(await fetchLeague(league));
     await delay(REQUEST_SPACING_MS);
   }
 
-  // 3) Si todavía no llegamos al mínimo, completamos con las ligas top.
+  // 3) Si todavía no llegamos al mínimo, completamos con las ligas top y las
+  // competiciones femeninas más relevantes.
   if (byId.size < MIN_MATCHES) {
     for (const league of TOP_INTERNATIONAL_LEAGUES) {
       if (byId.size >= MIN_MATCHES) break;
@@ -696,9 +889,10 @@ export async function getSportsAgenda(): Promise<SportsAgenda> {
     const agenda = await buildAgenda();
 
     if (agenda.matches.length > 0) {
+      const live = agenda.matches.some((match) => match.status === "in");
       memoryCache = {
         todayKey,
-        expiresAt: now + CACHE_TTL_MS,
+        expiresAt: now + (live ? LIVE_CACHE_TTL_MS : CACHE_TTL_MS),
         agenda,
       };
       await writeBackupAgenda(agenda);

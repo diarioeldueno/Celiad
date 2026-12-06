@@ -9,6 +9,7 @@ import {
   type NewsBlock,
 } from "./news-content";
 import { sanitizeSources } from "./news-sources";
+import { isRealNewsImage, REAL_IMAGE_REQUIRED_MESSAGE } from "./news-image";
 import type { NewsArticle, NewsInput } from "./news-types";
 import {
   getSupabaseReadClient,
@@ -87,7 +88,7 @@ function rowToArticle(row: NoticiaRow): NewsArticle {
     volanta: parsed.document.volanta?.trim() || "",
     excerpt: row.bajada?.trim() || "",
     category: row.categoria?.trim() || "Sociedad",
-    image: row.imagen?.trim() || "/images/hero-congreso.jpg",
+    image: row.imagen?.trim() || "",
     publishedAt,
     body,
     sources: sanitizeSources(parsed.document.sources),
@@ -464,6 +465,10 @@ export async function getHomeNews() {
 }
 
 export async function createNews(input: NewsInput) {
+  if (!isRealNewsImage(input.image)) {
+    throw new Error(REAL_IMAGE_REQUIRED_MESSAGE);
+  }
+
   const now = new Date().toISOString();
 
   if (isSupabaseWriteEnabled()) {
@@ -531,6 +536,10 @@ export async function createNews(input: NewsInput) {
 }
 
 export async function updateNews(id: string, input: NewsInput) {
+  if (!isRealNewsImage(input.image)) {
+    throw new Error(REAL_IMAGE_REQUIRED_MESSAGE);
+  }
+
   const now = new Date().toISOString();
 
   if (isSupabaseWriteEnabled()) {
@@ -636,6 +645,55 @@ export async function updateNews(id: string, input: NewsInput) {
     article.showInSection = input.showInSection !== false;
     article.updatedAt = now;
 
+    return article;
+  });
+}
+
+/**
+ * Marca una nota como principal de portada y desmarca el resto. La usa la
+ * edición diaria cuando detecta el tema de consenso entre los medios.
+ */
+export async function setFeaturedNews(id: string) {
+  const now = new Date().toISOString();
+
+  if (isSupabaseWriteEnabled()) {
+    const client = getSupabaseServerClient();
+    if (!client) return null;
+
+    const { error: clearError } = await client
+      .from("noticias")
+      .update({ destacada: false })
+      .eq("destacada", true);
+
+    if (clearError) {
+      throw new Error(
+        `Supabase no pudo desmarcar la nota principal anterior: ${clearError.message}`,
+      );
+    }
+
+    const { data, error } = await client
+      .from("noticias")
+      .update({ destacada: true })
+      .eq("id", id)
+      .select(NEWS_COLUMNS)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(
+        `Supabase no pudo marcar la nota principal: ${error.message}`,
+      );
+    }
+
+    return data ? rowToArticle(data as NoticiaRow) : null;
+  }
+
+  return mutateLocal((news) => {
+    const article = news.find((item) => item.id === id);
+    if (!article) return null;
+
+    unsetOtherFeaturedLocal(news, id);
+    article.featured = true;
+    article.updatedAt = now;
     return article;
   });
 }
