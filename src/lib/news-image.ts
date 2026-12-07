@@ -18,7 +18,7 @@ const GENERIC_LOCAL_IMAGES = new Set([
 ]);
 
 const GENERIC_HOST_PATTERN =
-  /(?:^|\.)(?:unsplash\.com|pexels\.com|pixabay\.com|placeholder\.com|placehold\.co|dummyimage\.com|lorempixel\.com|via\.placeholder\.com)$/i;
+  /(?:^|\.)(?:unsplash\.com|pexels\.com|pixabay\.com|placeholder\.com|placehold\.co|dummyimage\.com|lorempixel\.com|via\.placeholder\.com|gstatic\.com)$/i;
 
 const GENERIC_NAME_PATTERN =
   /(?:^|[/_.-])(?:placeholder|default|generic|stock|dummy|sample|no[-_]?image|sin[-_]?imagen|logo|logos|favicon|icon|icons|sprite|avatar|pixel|spacer|blank|transparent|hero-congreso)(?:[/_.-]|$)/i;

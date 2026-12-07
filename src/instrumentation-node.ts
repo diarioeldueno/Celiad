@@ -5,7 +5,7 @@ import { AR_TIME_ZONE } from "./lib/format";
  *
  * No reemplaza a los cron de producción: es el mecanismo para que una
  * instalación con `next start` publique y complete secciones sin intervención
- * manual. Corre cada 45 minutos, con un límite de notas por pasada, y a partir
+ * manual. Corre cada 60 minutos, con un límite de notas por pasada, y a partir
  * de las 22 (hora argentina) entra en modo cierre para usar la ventana de 12
  * horas solo si falta completar alguna sección.
  */
@@ -21,7 +21,7 @@ type SchedulerState = {
 };
 
 const GLOBAL_KEY = "__celiadDailyScheduler";
-const DEFAULT_INTERVAL_MINUTES = 45;
+const DEFAULT_INTERVAL_MINUTES = 60;
 const STARTUP_DELAY_MS = 45_000;
 
 function state(): SchedulerState {

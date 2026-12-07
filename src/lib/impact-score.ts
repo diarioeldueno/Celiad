@@ -168,7 +168,6 @@ export function analyzeImpact(input: ImpactInput): ImpactReport {
     lowered.includes(normalizeCategoryText(word)),
   );
   const hasNumber = /\d/.test(title);
-  const isAllCaps = title.length > 12 && title === title.toUpperCase();
   const hasAttribution =
     hasQuote ||
     ATTRIBUTION_PATTERN.test(plainBody) ||

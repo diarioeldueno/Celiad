@@ -17,7 +17,7 @@
       "hitos"
     ],
     "createdAt": "2026-12-04T02:01:21.389Z",
-    "updatedAt": "2026-12-06T03:59:32.740Z"
+    "updatedAt": "2026-12-07T03:51:57.020Z"
   },
   {
     "id": "24cf2068-d587-4fc4-81d6-ee677f026b72",
@@ -138,5 +138,165 @@
     ],
     "createdAt": "2026-12-06T04:09:43.293Z",
     "updatedAt": "2026-12-06T04:09:43.293Z"
+  },
+  {
+    "id": "5ce1802a-96fa-4fa1-83e9-889d1d55f143",
+    "url": "https://www.lanacion.com.ar/editoriales/policias-que-honran-su-deber-nid06122026/",
+    "title": "Policías que honran su deber",
+    "category": "Sociedad",
+    "tags": [
+      "policias",
+      "honran",
+      "deber",
+      "distinciones",
+      "fuerza",
+      "portena",
+      "gobierno",
+      "porteno",
+      "homenajeo",
+      "efectivos"
+    ],
+    "createdAt": "2026-12-06T04:11:06.103Z",
+    "updatedAt": "2026-12-06T04:11:06.103Z"
+  },
+  {
+    "id": "b4b18ab3-ac0c-4b79-ba22-bbd333c191b3",
+    "url": "https://www.lanacion.com.ar/economia/entro-la-argentina-en-un-sudden-stop-de-capitales-nid06122026/",
+    "title": "¿Entró la Argentina en un sudden stop de capitales?",
+    "category": "Economía",
+    "tags": [
+      "entro",
+      "argentina",
+      "sudden",
+      "stop",
+      "capitales",
+      "mercados",
+      "financieros",
+      "riesgo",
+      "pais",
+      "subio"
+    ],
+    "createdAt": "2026-12-06T04:13:09.960Z",
+    "updatedAt": "2026-12-06T04:13:09.960Z"
+  },
+  {
+    "id": "3f67ba22-3065-4f98-999d-8e731e0d0d46",
+    "url": "https://www.lanacion.com.ar/opinion/lo-violento-lo-peligroso-y-lo-inutil-nid06122026/",
+    "title": "Lo violento, lo peligroso y lo inútil",
+    "category": "Política",
+    "tags": [
+      "violento",
+      "peligroso",
+      "inutil",
+      "escenario",
+      "economico",
+      "diplomatico",
+      "riesgo",
+      "pais",
+      "roza",
+      "puntos"
+    ],
+    "createdAt": "2026-12-06T04:16:44.411Z",
+    "updatedAt": "2026-12-06T04:16:44.411Z"
+  },
+  {
+    "id": "44502629-ad68-4807-8833-4fca4f99b1f0",
+    "url": "https://www.infobae.com/economia/2026/12/06/luces-y-sombras-de-la-pesca-record-de-exportaciones-aumento-de-costos-perdida-de-competitividad-y-acecho-de-la-flota-china/",
+    "title": "Luces y sombras de la pesca: récord de exportaciones, aumento de costos, pérdida de competitividad y acecho de la flota china",
+    "category": "Economía",
+    "tags": [
+      "luces",
+      "sombras",
+      "pesca",
+      "record",
+      "exportaciones",
+      "aumento",
+      "costos",
+      "perdida",
+      "competitividad",
+      "acecho"
+    ],
+    "createdAt": "2026-12-06T16:59:13.151Z",
+    "updatedAt": "2026-12-06T16:59:13.151Z"
+  },
+  {
+    "id": "c4b0cd11-79ab-4fd6-99de-cb1f08dc53c5",
+    "url": "https://www.instagram.com/p/DgnwByEP7h5/",
+    "title": "Comunicado oficial del Club Atlético Platense",
+    "category": "Deportes",
+    "tags": [
+      "https",
+      "instagram",
+      "dgnwbyep7h5",
+      "futbol",
+      "profesional",
+      "martin",
+      "palermo",
+      "dejo",
+      "director",
+      "tecnico"
+    ],
+    "createdAt": "2026-12-06T21:05:36.360Z",
+    "updatedAt": "2026-12-06T21:07:10.022Z"
+  },
+  {
+    "id": "09a7a8de-ef8c-4b81-9173-2eeac406aee8",
+    "url": "https://www.lanacion.com.ar/politica/martin-lousteau-es-importante-que-cristina-kirchner-participe-de-dialogos-para-pensar-el-2027-su-nid06122026/",
+    "title": "Martín Lousteau: “Es importante que Cristina Kirchner participe de diálogos para pensar el 2027; su opinión vale para mucha gente”",
+    "category": "Política",
+    "tags": [
+      "martin",
+      "lousteau",
+      "importante",
+      "cristina",
+      "kirchner",
+      "participe",
+      "dialogos",
+      "pensar",
+      "opinion",
+      "vale"
+    ],
+    "createdAt": "2026-12-06T21:06:27.785Z",
+    "updatedAt": "2026-12-06T21:06:27.785Z"
+  },
+  {
+    "id": "b8700897-9af1-4e9e-98e8-103b7b7ba710",
+    "url": "https://www.lanacion.com.ar/politica/el-congreso-sin-tregua-tres-leyes-encaminadas-y-una-agenda-de-milei-que-amenaza-con-desbordar-nid06122026/",
+    "title": "El Congreso, sin tregua: tres leyes encaminadas y una agenda de Milei que amenaza con desbordar diciembre",
+    "category": "Política",
+    "tags": [
+      "congreso",
+      "tregua",
+      "tres",
+      "leyes",
+      "encaminadas",
+      "agenda",
+      "milei",
+      "amenaza",
+      "desbordar",
+      "diciembre"
+    ],
+    "createdAt": "2026-12-07T03:41:59.665Z",
+    "updatedAt": "2026-12-07T03:41:59.665Z"
+  },
+  {
+    "id": "57980fe9-151f-48ee-8a3e-30a487b65425",
+    "url": "https://www.infobae.com/el-salvador/2026/12/07/fmi-preve-que-la-economia-de-haiti-caera-por-octavo-ano-consecutivo-durante-2026-en-medio-de-su-cruzada-contra-pandillas/",
+    "title": "FMI prevé que la economía de Haití caerá por octavo año consecutivo durante 2026 en medio de su cruzada contra pandillas",
+    "category": "Internacional",
+    "tags": [
+      "preve",
+      "economia",
+      "haiti",
+      "caera",
+      "octavo",
+      "consecutivo",
+      "medio",
+      "cruzada",
+      "pandillas",
+      "crisis"
+    ],
+    "createdAt": "2026-12-07T03:44:26.468Z",
+    "updatedAt": "2026-12-07T03:44:26.468Z"
   }
 ]

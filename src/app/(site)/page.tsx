@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { NewsCard } from "@/components/news-card";
-import { NewsletterForm } from "@/components/newsletter-form";
 import { NewsImage } from "@/components/news-image";
 import { QuienJuegaHoy } from "@/components/quien-juega-hoy";
 import { getCategoryHref } from "@/lib/categories";
@@ -82,12 +81,19 @@ async function HomeContent() {
   }
 
   const featuredBreaking = isBreakingActive(featured);
+  // La grilla usa dos columnas en tablet y tres en escritorio. Mostramos una
+  // cantidad que complete filas y deja el resto en /noticias, sin celdas vacías.
+  const visibleSecondary =
+    secondary.length >= 3
+      ? secondary.slice(0, secondary.length - (secondary.length % 3))
+      : secondary;
 
   return (
     <>
       <div className="mx-auto w-full max-w-7xl px-4 pt-8 sm:px-6 sm:pt-10 lg:px-8">
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
-          <article className="lg:col-span-8">
+          <div className="min-w-0 lg:col-span-8">
+            <article>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <Link
                 href={getCategoryHref(featured.category)}
@@ -167,10 +173,11 @@ async function HomeContent() {
               </figcaption>
             </figure>
           </article>
+          </div>
 
           <aside
             aria-labelledby="ultimo-momento"
-            className="flex scroll-mt-20 flex-col gap-6 lg:col-span-4"
+            className="flex scroll-mt-20 flex-col gap-6 lg:sticky lg:top-6 lg:col-span-4 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto lg:pr-1"
           >
             <section className="border-t-4 border-brand bg-white shadow-[0_1px_2px_rgba(26,26,26,0.06)]">
               <div className="flex items-center justify-between gap-3 border-b border-rule px-5 py-3.5">
@@ -232,39 +239,12 @@ async function HomeContent() {
             <Suspense fallback={<AgendaSkeleton />}>
               <QuienJuegaHoy />
             </Suspense>
-
-            <section
-              id="newsletter"
-              className="relative scroll-mt-20 overflow-hidden bg-navy px-6 py-7 text-white"
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-3 -top-12 font-serif text-[9rem] font-black leading-none text-white/[0.04]"
-              >
-                P
-              </span>
-              <div className="relative">
-                <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-white/45">
-                  Newsletter
-                </p>
-                <h2 className="mt-2 font-serif text-2xl font-bold leading-tight">
-                  La mañana de Celiad
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-white/65">
-                  Las cinco noticias que tenés que leer para empezar el día. De
-                  lunes a viernes, en tu correo.
-                </p>
-                <div className="mt-5">
-                  <NewsletterForm idPrefix="portada-newsletter" source="portada" />
-                </div>
-              </div>
-            </section>
           </aside>
         </div>
 
         <section
           aria-labelledby="mas-noticias"
-          className="mt-16 border-t-2 border-ink pt-5"
+          className="mt-14 border-t-2 border-ink pt-5"
         >
           <div className="mb-8 flex items-end justify-between gap-6">
             <div>
@@ -292,9 +272,9 @@ async function HomeContent() {
             </Link>
           </div>
 
-          {secondary.length > 0 ? (
-            <div className="grid gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-              {secondary.map((story) => (
+          {visibleSecondary.length > 0 ? (
+            <div className="grid gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 sm:[&>article:last-child:nth-child(odd)]:col-span-2 lg:[&>article:last-child:nth-child(odd)]:col-span-1">
+              {visibleSecondary.map((story) => (
                 <NewsCard key={story.id} article={story} />
               ))}
             </div>

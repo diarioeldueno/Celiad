@@ -292,11 +292,14 @@ function unsetOtherSectionFeaturedLocal(
 }
 
 /**
- * Una nota es pública si está habilitada al menos en portada o en su sección.
- * Las que no están en ninguno de los dos lugares solo se ven en /admin.
+ * Una nota es pública si está habilitada al menos en portada o en su sección y
+ * además tiene una imagen real. Las que no cumplen solo se ven en /admin.
  */
 export function isArticlePublic(article: NewsArticle) {
-  return article.showOnHome || article.showInSection;
+  return (
+    (article.showOnHome || article.showInSection) &&
+    isRealNewsImage(article.image)
+  );
 }
 
 /** El último momento deja de mostrarse 24 horas después de publicarse. */

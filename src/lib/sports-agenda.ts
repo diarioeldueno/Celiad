@@ -10,8 +10,14 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 const LIVE_CACHE_TTL_MS = 45 * 1000;
 const REQUEST_TIMEOUT_MS = 12_000;
 const REQUEST_SPACING_MS = 350;
-const MAX_MATCHES = 8;
-const MIN_MATCHES = 6;
+/** La agenda muestra como máximo cinco partidos. */
+const MAX_MATCHES = 5;
+/**
+ * Peso mínimo editorial. Evita que la agenda se complete con ligas menores
+ * solo para llegar a cinco: si el día no tiene partidos importantes, se
+ * muestran menos.
+ */
+const MIN_MATCH_WEIGHT = 74;
 
 /** Reconoce competiciones femeninas aunque la liga no esté en la lista. */
 const WOMEN_PATTERN =
@@ -718,13 +724,16 @@ function sortMatches(matches: AgendaMatch[], todayKey: string) {
 }
 
 function selectMatches(matches: AgendaMatch[], todayKey: string) {
-  const today = matches
+  const relevant = matches.filter(
+    (match) => matchWeight(match) >= MIN_MATCH_WEIGHT,
+  );
+  const today = relevant
     .filter((match) => match.isToday)
     .sort(
       (a, b) =>
         matchWeight(b) - matchWeight(a) || a.date.localeCompare(b.date),
     );
-  const upcoming = matches
+  const upcoming = relevant
     .filter((match) => match.dateKey > todayKey)
     .sort(
       (a, b) =>
@@ -732,51 +741,13 @@ function selectMatches(matches: AgendaMatch[], todayKey: string) {
         matchWeight(b) - matchWeight(a) ||
         a.date.localeCompare(b.date),
     );
-  const selected: AgendaMatch[] = [];
-  const perLeague = new Map<string, number>();
 
-  function add(match: AgendaMatch, cap: number) {
-    if (selected.length >= MAX_MATCHES) return false;
-    if (selected.some((item) => item.id === match.id)) return false;
+  // La jornada de hoy manda. No se completa con partidos de otra fecha ni con
+  // ligas menores solo para llegar a cinco: se muestran los más importantes y,
+  // si hoy no hay ninguno, los próximos partidos de peso.
+  const pool = today.length > 0 ? today : upcoming;
 
-    const count = perLeague.get(match.league) ?? 0;
-    if (count >= cap) return false;
-
-    selected.push(match);
-    perLeague.set(match.league, count + 1);
-    return true;
-  }
-
-  // La jornada de hoy manda: se muestran al menos seis partidos si existen.
-  // Primero con un tope por liga para no saturar el sidebar y, si todavía no
-  // llegamos al mínimo, se amplía el tope antes de recurrir a los próximos.
-  for (const match of today) {
-    add(match, match.priority >= 90 ? 3 : 2);
-  }
-
-  if (selected.length < MIN_MATCHES) {
-    for (const match of today) {
-      add(match, 4);
-      if (selected.length >= MIN_MATCHES) break;
-    }
-  }
-
-  // Si hoy no hay suficientes partidos, completamos con la próxima jornada.
-  if (selected.length < MIN_MATCHES) {
-    for (const match of upcoming) {
-      add(match, 2);
-      if (selected.length >= MIN_MATCHES) break;
-    }
-  }
-
-  if (selected.length < MIN_MATCHES) {
-    for (const match of upcoming) {
-      add(match, 4);
-      if (selected.length >= MIN_MATCHES) break;
-    }
-  }
-
-  return sortMatches(selected, todayKey).slice(0, MAX_MATCHES);
+  return sortMatches(pool.slice(0, MAX_MATCHES), todayKey);
 }
 
 async function readBackupAgenda() {
@@ -831,16 +802,16 @@ async function buildAgenda(): Promise<SportsAgenda> {
   // 2) Próximos partidos argentinos, para priorizar la agenda local cuando
   // hoy no hay actividad. Se consultan de a uno y con una pausa breve.
   for (const league of ARGENTINE_LEAGUES) {
-    if (byId.size >= MIN_MATCHES) break;
+    if (byId.size >= MAX_MATCHES) break;
     addMatches(await fetchLeague(league));
     await delay(REQUEST_SPACING_MS);
   }
 
-  // 3) Si todavía no llegamos al mínimo, completamos con las ligas top y las
+  // 3) Si todavía no hay cinco partidos, completamos con las ligas top y las
   // competiciones femeninas más relevantes.
-  if (byId.size < MIN_MATCHES) {
+  if (byId.size < MAX_MATCHES) {
     for (const league of TOP_INTERNATIONAL_LEAGUES) {
-      if (byId.size >= MIN_MATCHES) break;
+      if (byId.size >= MAX_MATCHES) break;
 
       addMatches(await fetchLeague(league));
       await delay(REQUEST_SPACING_MS);
@@ -854,7 +825,7 @@ async function buildAgenda(): Promise<SportsAgenda> {
       addMatches(await fetchLeague(league, todayKey));
       await delay(REQUEST_SPACING_MS);
 
-      if (byId.size >= MIN_MATCHES) break;
+      if (byId.size >= MAX_MATCHES) break;
     }
   }
 
@@ -908,12 +879,12 @@ export async function getSportsAgenda(): Promise<SportsAgenda> {
   const backup = await readBackupAgenda();
 
   if (backup) {
-    const matches = sortMatches(
+    const matches = selectMatches(
       backup.matches
         .filter((match) => match.dateKey >= todayKey)
         .map((match) => ({ ...match, isToday: match.dateKey === todayKey })),
       todayKey,
-    ).slice(0, MAX_MATCHES);
+    );
 
     if (matches.length > 0) {
       return {

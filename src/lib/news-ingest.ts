@@ -6,7 +6,7 @@ import {
   type Category,
 } from "./categories";
 import { getDateKey } from "./format";
-import { analyzeImpact, meetsAutoPublishThreshold } from "./impact-score";
+import { analyzeImpact, meetsAutoPublishThreshold, type ImpactReport } from "./impact-score";
 import { createNews, getNews } from "./news";
 import {
   ARGENTINA_PATTERN,
@@ -38,6 +38,10 @@ const TEMPERATURE = 0.4;
 const MIN_BODY_WORDS = 500;
 const AI_TIMEOUT_MS = 75_000;
 const MAX_INGEST_LIMIT = 30;
+/** Hasta dos reescrituras completas si la nota no supera el umbral. */
+const MAX_REWRITES = 2;
+/** No se empieza una reescritura si no queda tiempo para terminarla. */
+const MIN_REWRITE_REMAINING_MS = 60_000;
 
 const BROWSER_HEADERS = {
   Accept:
@@ -241,6 +245,12 @@ type AiDraft = {
   cuerpo: string;
 };
 
+type RewriteContext = {
+  attempt: number;
+  previous: AiDraft;
+  impact: ImpactReport;
+};
+
 type GeminiPayload = {
   candidates?: {
     content?: {
@@ -300,6 +310,14 @@ export type IngestOptions = {
 
 const LOW_VALUE_PATTERN =
   /hor[oó]scopo|quiniela|loteria|loter[ií]a|c[aá]bala|far[aá]ndula|reality|gran hermano|streaming|celebridades|familia real|receta de|cocina f[aá]cil|clima en|pron[oó]stico del tiempo/i;
+
+/**
+ * Temas de redes que pueden repetirse en varios medios pero no sostienen una
+ * nota principal. Se excluyen solo del consenso: una nota de color puede
+ * publicarse igual si tiene valor periodístico.
+ */
+const CONSENSUS_JUNK_PATTERN =
+  /meme|memes|viral|se viraliz|redes sociales|tuit|tuiteo|posteo|influencer|streamer|ins[oó]lito|curiosidad|chiste|broma|repercusi[oó]n en redes/i;
 
 const IMPACT_SIGNALS: [RegExp, number][] = [
   [/gobierno|presidente|presidencia|ministro|ministerio|congreso|senado|diputad|ley|veto|decreto|elecci[oó]n|ballotage|gobernador|intendente/i, 4],
@@ -728,7 +746,8 @@ export function detectConsensus(
     (item) =>
       isRecentItem(item, now, maxAgeMs) &&
       item.title.length >= 25 &&
-      !LOW_VALUE_PATTERN.test(`${item.title} ${item.description}`),
+      !LOW_VALUE_PATTERN.test(`${item.title} ${item.description}`) &&
+      !CONSENSUS_JUNK_PATTERN.test(`${item.title} ${item.description}`),
   );
 
   type Cluster = {
@@ -1417,7 +1436,32 @@ function buildPrompt(
   item: FeedItem,
   article: ExtractedArticle,
   inferredCategory: CategoryName,
+  rewrite?: RewriteContext,
 ) {
+  const rewriteBlock = rewrite
+    ? `
+
+REESCRITURA OBLIGATORIA — PASADA ${rewrite.attempt}
+El borrador anterior obtuvo ${rewrite.impact.score}/100 y no alcanza el umbral estricto de 90. No hagas retoques cosméticos: reescribí la nota completa desde el material original, con más profundidad periodística y datos verificables.
+Problemas detectados por la evaluación:
+${rewrite.impact.checks
+  .filter((check) => check.status !== "good")
+  .map((check) => `- ${check.label}: ${check.detail}`)
+  .join("\n") || "- La nota necesita más sustancia, precisión y jerarquía informativa."}
+Consejos editoriales:
+${rewrite.impact.tips.map((tip) => `- ${tip}`).join("\n") || "- Profundizá el hecho y ordená la información en pirámide invertida."}
+
+BORRADOR ANTERIOR (referencia para superar, no para copiar):
+Título: ${rewrite.previous.titulo}
+Bajada: ${rewrite.previous.bajada}
+Cuerpo:
+"""
+${rewrite.previous.cuerpo.slice(0, 8_000)}
+"""
+
+Corregí lo que falla sin inventar datos. Si el material no alcanza para más volumen, mejorá la precisión, la atribución y la estructura antes que rellenar.`
+    : "";
+
   return `Sos redactor/a senior de CELIAD, un diario digital argentino de política, economía y actualidad. Tu trabajo es reescribir desde cero la noticia que sigue con el rigor, el ritmo y la precisión de una mesa de cierre de un diario argentino de primera línea (TN, La Nación, Infobae, El Destape, Página/12).
 
 REGLAS INQUEBRANTABLES
@@ -1462,6 +1506,7 @@ Texto de la nota original:
 """
 ${article.text}
 """
+${rewriteBlock}
 
 Devolvé únicamente un objeto JSON con las claves volanta, titulo, bajada, categoria, alcance y cuerpo.`;
 }
@@ -1631,10 +1676,44 @@ async function requestGemini(input: {
   return normalizeDraft(parsed, input.item, input.article);
 }
 
+async function requestGeminiWithRetry(input: {
+  model: string;
+  prompt: string;
+  apiKey: string;
+  item: FeedItem;
+  article: ExtractedArticle;
+}) {
+  const attempts = 3;
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await requestGemini(input);
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      const status = (error as Error & { status?: number }).status;
+
+      // Un error de credenciales no se arregla reintentando.
+      if (status === 401 || status === 403) throw lastError;
+
+      const retryable = status === 429 || (status ?? 0) >= 500;
+      if (!retryable || attempt === attempts - 1) throw lastError;
+
+      // Backoff exponencial con un pequeño jitter para no sincronizar los
+      // reintentos cuando hay varias notas en paralelo.
+      const wait = 1_000 * 2 ** attempt + Math.round(Math.random() * 400);
+      await delay(wait);
+    }
+  }
+
+  throw lastError ?? new Error("No se pudo redactar la nota.");
+}
+
 async function writeWithAi(
   item: FeedItem,
   article: ExtractedArticle,
   inferredCategory: CategoryName,
+  rewrite?: RewriteContext,
 ): Promise<AiDraft> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
@@ -1646,12 +1725,12 @@ async function writeWithAi(
     "",
   );
   const models = [...new Set([configured, ...MODEL_CHAIN].filter(Boolean))];
-  const prompt = buildPrompt(item, article, inferredCategory);
+  const prompt = buildPrompt(item, article, inferredCategory, rewrite);
   let lastError: Error | null = null;
 
   for (const model of models) {
     try {
-      return await requestGemini({
+      return await requestGeminiWithRetry({
         model,
         prompt,
         apiKey,
@@ -1663,8 +1742,8 @@ async function writeWithAi(
       const status = (error as Error & { status?: number }).status;
 
       if (status === 401 || status === 403) break;
-      if (status === 429) await delay(1_000);
-      else await delay(300);
+      // Si un modelo está saturado, se pasa al siguiente de la cadena.
+      await delay(status === 429 ? 1_500 : 250);
     }
   }
 
@@ -1778,7 +1857,7 @@ function isBreakingFresh(publishedMs: number) {
 async function ingestOne(
   item: FeedItem,
   existing: NewsArticle[],
-  options: { maxAgeMs?: number } = {},
+  options: { maxAgeMs?: number; deadline?: number } = {},
 ): Promise<IngestOneResult> {
   const article = await fetchArticle(item);
   const maxAgeMs = options.maxAgeMs ?? FRESH_WINDOW_MS;
@@ -1808,23 +1887,9 @@ async function ingestOne(
     };
   }
 
-  const draft = await writeWithAi(item, article, candidateCategory(item));
-
-  // Segunda barrera: dos medios pueden cubrir el mismo hecho con títulos
-  // distintos. Comparamos también el título reescrito antes de publicar.
-  if (isDuplicateOfExisting(draft.titulo, article.url, existing)) {
-    return {
-      status: "skipped",
-      title: draft.titulo,
-      source: article.url,
-      category: draft.categoria,
-      reason: "El tema ya está cubierto por otra nota publicada.",
-    };
-  }
-
-  // La foto principal tiene que ser real y responder. Se valida contra el
-  // archivo o el CDN de la fuente antes de crear la nota. Sin foto válida no
-  // hay publicación automática: se descarta y se informa el motivo.
+  // Filtro previo a la IA: la foto principal tiene que ser real y responder.
+  // Se valida contra el archivo o el CDN de la fuente antes de gastar tokens.
+  // Sin foto válida no hay redacción ni publicación automática.
   const validatedImages: IngestImage[] = [];
 
   for (const image of article.images) {
@@ -1841,28 +1906,95 @@ async function ingestOne(
   if (validatedImages.length === 0) {
     return {
       status: "skipped",
+      title: article.title,
+      source: article.url,
+      reason: REAL_IMAGE_REQUIRED_MESSAGE,
+    };
+  }
+
+  const inferredCategory = candidateCategory(item);
+  let draft = await writeWithAi(item, article, inferredCategory);
+
+  // Segunda barrera: dos medios pueden cubrir el mismo hecho con títulos
+  // distintos. Comparamos también el título reescrito antes de publicar.
+  if (isDuplicateOfExisting(draft.titulo, article.url, existing)) {
+    return {
+      status: "skipped",
       title: draft.titulo,
       source: article.url,
       category: draft.categoria,
-      reason: REAL_IMAGE_REQUIRED_MESSAGE,
+      reason: "El tema ya está cubierto por otra nota publicada.",
     };
   }
 
   const mainImage = validatedImages[0].src;
   const inlineImages = validatedImages.slice(1, 3);
-  const body = insertInlineImages(draft.cuerpo, inlineImages);
   const sources: NewsSource[] = [{ title: article.title, url: article.url }];
   const breaking = isBreakingFresh(article.publishedMs);
-  const impact = analyzeImpact({
-    title: draft.titulo,
-    excerpt: draft.bajada,
-    body,
-    image: mainImage,
-    category: draft.categoria,
-    breaking,
-    sources,
-    publishedAt: new Date().toISOString(),
-  });
+
+  const buildBody = (candidate: AiDraft) =>
+    insertInlineImages(candidate.cuerpo, inlineImages);
+  const evaluate = (candidate: AiDraft, body: string) =>
+    analyzeImpact({
+      title: candidate.titulo,
+      excerpt: candidate.bajada,
+      body,
+      image: mainImage,
+      category: candidate.categoria,
+      breaking,
+      sources,
+      publishedAt: new Date().toISOString(),
+    });
+
+  let body = buildBody(draft);
+  let impact = evaluate(draft, body);
+  let best = { draft, body, impact };
+  let rewrites = 0;
+
+  // Si no supera 90, la IA rehace la nota con el diagnóstico del evaluador.
+  // Se conserva el mejor borrador: una reescritura nunca empeora el resultado.
+  while (
+    !meetsAutoPublishThreshold(best.impact.score) &&
+    rewrites < MAX_REWRITES
+  ) {
+    if (
+      options.deadline &&
+      Date.now() > options.deadline - MIN_REWRITE_REMAINING_MS
+    ) {
+      break;
+    }
+
+    try {
+      const rewritten = await writeWithAi(item, article, inferredCategory, {
+        attempt: rewrites + 1,
+        previous: best.draft,
+        impact: best.impact,
+      });
+      const rewrittenBody = buildBody(rewritten);
+      const rewrittenImpact = evaluate(rewritten, rewrittenBody);
+      rewrites += 1;
+
+      if (rewrittenImpact.score > best.impact.score) {
+        best = {
+          draft: rewritten,
+          body: rewrittenBody,
+          impact: rewrittenImpact,
+        };
+      }
+    } catch (error) {
+      // Si la IA falla en la reescritura, se publica el mejor borrador si ya
+      // alcanzó el umbral; si no, se descarta con el motivo original.
+      console.warn(
+        "[ingesta] Falló una reescritura:",
+        error instanceof Error ? error.message : error,
+      );
+      break;
+    }
+  }
+
+  draft = best.draft;
+  body = best.body;
+  impact = best.impact;
 
   if (!meetsAutoPublishThreshold(impact.score)) {
     return {
@@ -1871,7 +2003,22 @@ async function ingestOne(
       source: article.url,
       category: draft.categoria,
       score: impact.score,
-      reason: `Impacto ${impact.score}/100: no supera el umbral estricto de 90 para publicarse automáticamente.`,
+      reason: `Impacto ${impact.score}/100 tras ${rewrites} reescritura${
+        rewrites === 1 ? "" : "s"
+      }: no supera el umbral estricto de 90 para publicarse automáticamente.`,
+    };
+  }
+
+  // La reescritura pudo cambiar el título lo suficiente como para chocar con
+  // una nota ya publicada. Se vuelve a comprobar antes de guardar.
+  if (isDuplicateOfExisting(draft.titulo, article.url, existing)) {
+    return {
+      status: "skipped",
+      title: draft.titulo,
+      source: article.url,
+      category: draft.categoria,
+      score: impact.score,
+      reason: "El tema ya está cubierto por otra nota publicada.",
     };
   }
 
@@ -1923,7 +2070,7 @@ async function ingestOne(
 export async function ingestConsensusTopic(
   topic: ConsensusTopic,
   existing: NewsArticle[],
-  options: { maxAgeMs?: number } = {},
+  options: { maxAgeMs?: number; deadline?: number } = {},
 ): Promise<IngestItemReport> {
   let feed: FeedConfig;
 
@@ -1954,6 +2101,7 @@ export async function ingestConsensusTopic(
   };
   const { article, ...report } = await ingestOne(item, existing, {
     maxAgeMs: options.maxAgeMs,
+    deadline: options.deadline,
   });
 
   // El reporte de ingesta no incluye el objeto completo de la nota.
@@ -2002,16 +2150,33 @@ export async function ingestNews(options: IngestOptions = {}) {
   const allowedSections = options.sections
     ? new Set<CategoryName>(options.sections)
     : null;
-  const candidates = selectCandidates(items, existing, { maxAgeMs }).filter(
-    (item) => {
+  const candidates = selectCandidates(items, existing, { maxAgeMs })
+    .filter((item) => {
       const category = candidateCategory(item);
       if (allowedSections && !allowedSections.has(category)) return false;
       if (remaining.size > 0 && (remaining.get(category) ?? 0) <= 0) {
         return false;
       }
       return true;
-    },
-  );
+    })
+    // Prioriza las secciones con mayor déficit respecto del objetivo diario.
+    // Así la ronda horaria no se concentra siempre en las mismas secciones.
+    .sort((a, b) => {
+      const categoryA = candidateCategory(a);
+      const categoryB = candidateCategory(b);
+      const targetA = options.quotas?.[categoryA] ?? 0;
+      const targetB = options.quotas?.[categoryB] ?? 0;
+      const deficitA = Math.max(
+        0,
+        targetA - (publishedToday.get(categoryA) ?? 0),
+      );
+      const deficitB = Math.max(
+        0,
+        targetB - (publishedToday.get(categoryB) ?? 0),
+      );
+
+      return deficitB - deficitA;
+    });
   const recentItems = items.filter((item) => isRecentItem(item, now, maxAgeMs));
   const report: IngestReport = {
     generatedAt: new Date().toISOString(),
@@ -2024,7 +2189,7 @@ export async function ingestNews(options: IngestOptions = {}) {
     failed: 0,
     items: [],
     createdBySection: {},
-    consensus: detectConsensus(items),
+    consensus: detectConsensus(items, { maxAgeMs }),
   };
   const workingExisting = [...existing];
   const maxAttempts = Math.max(limit * 3, 15);
@@ -2045,6 +2210,7 @@ export async function ingestNews(options: IngestOptions = {}) {
     try {
       const result = await ingestOne(candidate, workingExisting, {
         maxAgeMs,
+        deadline: options.deadline,
       });
       const { article, ...itemReport } = result;
 

@@ -345,6 +345,11 @@ function draftWordCount(body: string) {
   }, 0);
 }
 
+function draftHeadingCount(body: string) {
+  return plainTextToBlocks(body).filter((block) => block.type === "heading")
+    .length;
+}
+
 /**
  * El cuerpo público nunca expone enlaces a las fuentes. Los enlaces se
  * convierten en texto y las URLs sueltas se eliminan; el registro queda
@@ -1004,6 +1009,8 @@ async function generateWithGemini(input: {
   allowedSources: NewsSource[];
   fallbackSources: NewsSource[];
   minWords: number;
+  /** Cantidad mínima de subtítulos. Evita notas de archivo sin estructura. */
+  minHeadings?: number;
 }) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
 
@@ -1032,18 +1039,23 @@ async function generateWithGemini(input: {
           fallbackSources: input.fallbackSources,
         });
         const words = draftWordCount(draft.cuerpo);
+        const headings = draftHeadingCount(draft.cuerpo);
+        const minHeadings = input.minHeadings ?? 0;
+        const quality = words + headings * 40;
 
         if (
           !bestDraft ||
-          words > draftWordCount(bestDraft.cuerpo)
+          quality >
+            draftWordCount(bestDraft.cuerpo) +
+              draftHeadingCount(bestDraft.cuerpo) * 40
         ) {
           bestDraft = draft;
         }
 
-        if (words >= input.minWords) return draft;
+        if (words >= input.minWords && headings >= minHeadings) return draft;
 
         console.warn(
-          `[redactar] ${model} devolvió ${words} palabras; se reintenta con una consigna más extensa.`,
+          `[redactar] ${model} devolvió ${words} palabras y ${headings} subtítulos; se reintenta con una consigna más extensa.`,
         );
 
         if (!extended) {
@@ -1193,6 +1205,7 @@ export async function POST(request: Request) {
       allowedSources,
       fallbackSources,
       minWords: efemerides ? 500 : MIN_BODY_WORDS,
+      minHeadings: efemerides ? 4 : 0,
     });
 
     try {
