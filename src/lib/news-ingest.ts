@@ -1700,8 +1700,8 @@ async function requestGeminiWithRetry(input: {
 
       // Backoff exponencial con un pequeño jitter para no sincronizar los
       // reintentos cuando hay varias notas en paralelo.
-      const wait = 1_000 * 2 ** attempt + Math.round(Math.random() * 400);
-      await delay(wait);
+      const wait = 3_000 * (attempt + 1) + Math.round(Math.random() * 500);
+await delay(wait);
     }
   }
 
@@ -1741,7 +1741,7 @@ async function writeWithAi(
     lastError = error instanceof Error ? error : new Error(String(error));
     const status = (error as Error & { status?: number }).status;
     if (status === 401 || status === 403) break;
-    await delay(status === 429 ? 6000 : 500);
+    await delay(status === 429 || (status ?? 0) >= 500 ? 6000 : 500);
   }
 }
 
