@@ -1821,6 +1821,7 @@ async function ingestOne(
       breaking,
       sources,
       publishedAt: new Date().toISOString(),
+      minBodyWords: MIN_BODY_WORDS,
     });
 
   let body = buildBody(draft);

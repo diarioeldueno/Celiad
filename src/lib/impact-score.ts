@@ -34,6 +34,8 @@ export type ImpactInput = {
   breaking: boolean;
   sources?: { url: string }[];
   publishedAt?: string;
+  /** Mínimo de palabras para considerar completo el cuerpo. */
+  minBodyWords?: number;
 };
 
 /** Umbral editorial: solo se publica automáticamente por encima de 90. */
@@ -150,6 +152,7 @@ export function analyzeImpact(input: ImpactInput): ImpactReport {
   const excerpt = input.excerpt.trim();
   const titleLength = title.length;
   const excerptLength = excerpt.length;
+  const minBodyWords = input.minBodyWords ?? 500;
 
   const blocks = parseNewsBody(input.body).document.blocks;
   const plainBody = getArticlePlainText(input.body);
@@ -233,13 +236,13 @@ export function analyzeImpact(input: ImpactInput): ImpactReport {
     check(
       "body-size",
       "Cuerpo con desarrollo suficiente",
-      (value) => value >= 500,
+      (value) => value >= minBodyWords,
       bodyWords,
       14,
       "La nota tiene material para sostener la lectura.",
       bodyWords === 0
         ? "Todavía no hay cuerpo."
-        : "Menos de 500 palabras suele quedarse corto para una noticia completa.",
+        : `Menos de ${minBodyWords} palabras suele quedarse corto para una noticia completa.`,
     ),
     scoreCheck(
       "structure",
