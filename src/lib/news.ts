@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import {
   getPlainTextFromBlocks,
   parseNewsBody,
@@ -11,6 +9,7 @@ import {
 import { sanitizeSources } from "./news-sources";
 import { isRealNewsImage, REAL_IMAGE_REQUIRED_MESSAGE } from "./news-image";
 import type { NewsArticle, NewsInput } from "./news-types";
+import { readDataFile, writeDataFile } from "./data-store";
 import {
   getSupabaseReadClient,
   getSupabaseServerClient,
@@ -18,8 +17,6 @@ import {
   isSupabaseWriteEnabled,
 } from "./supabase";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const NEWS_FILE = path.join(DATA_DIR, "news.json");
 const NEWS_COLUMNS =
   "id,titulo,bajada,categoria,imagen,cuerpo,destacada,ultimo_momento,creada_en";
 const BREAKING_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -106,7 +103,9 @@ function rowToArticle(row: NoticiaRow): NewsArticle {
 
 async function readLocalNews() {
   try {
-    const raw = await fs.readFile(NEWS_FILE, "utf8");
+    const raw = await readDataFile("news.json");
+    if (raw === null) return [];
+
     const parsed: unknown = JSON.parse(raw);
     const news = Array.isArray(parsed) ? (parsed as NewsArticle[]) : [];
 
@@ -129,12 +128,7 @@ async function readLocalNews() {
 }
 
 async function writeLocalNews(news: NewsArticle[]) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(
-    NEWS_FILE,
-    `${JSON.stringify(news, null, 2)}\n`,
-    "utf8",
-  );
+  await writeDataFile("news.json", `${JSON.stringify(news, null, 2)}\n`);
 }
 
 async function mutateLocal<T>(callback: (news: NewsArticle[]) => T) {

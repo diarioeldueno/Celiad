@@ -1,12 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
-import path from "node:path";
+import { readDataFile, writeDataFile } from "./data-store";
 import { formatLongDate, getDateKey } from "./format";
 import type { NewsArticle } from "./news-types";
 import type { Subscriber } from "./subscribers";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const CAMPAIGNS_FILE = path.join(DATA_DIR, "newsletter-campaigns.json");
 const MAX_ARTICLES_PER_EMAIL = 6;
 
 let writeQueue: Promise<void> = Promise.resolve();
@@ -45,24 +42,17 @@ function sortByDateDesc(campaigns: NewsletterCampaign[]) {
 }
 
 async function readAll() {
-  try {
-    const raw = await fs.readFile(CAMPAIGNS_FILE, "utf8");
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as NewsletterCampaign[]) : [];
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return [];
-    }
-    throw error;
-  }
+  const raw = await readDataFile("newsletter-campaigns.json");
+  if (raw === null) return [];
+
+  const parsed: unknown = JSON.parse(raw);
+  return Array.isArray(parsed) ? (parsed as NewsletterCampaign[]) : [];
 }
 
 async function writeAll(campaigns: NewsletterCampaign[]) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(
-    CAMPAIGNS_FILE,
+  await writeDataFile(
+    "newsletter-campaigns.json",
     `${JSON.stringify(campaigns, null, 2)}\n`,
-    "utf8",
   );
 }
 

@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
-import path from "node:path";
+import { readDataFile, writeDataFile } from "./data-store";
 import { getSupabaseServerClient, isSupabaseWriteEnabled } from "./supabase";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const SUBSCRIBERS_FILE = path.join(DATA_DIR, "subscribers.json");
 const SUBSCRIBER_COLUMNS = "id,email,creado_en";
 
 let writeQueue: Promise<void> = Promise.resolve();
@@ -38,24 +35,17 @@ function rowToSubscriber(row: SuscriptorRow): Subscriber {
 }
 
 async function readAll() {
-  try {
-    const raw = await fs.readFile(SUBSCRIBERS_FILE, "utf8");
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as Subscriber[]) : [];
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return [];
-    }
-    throw error;
-  }
+  const raw = await readDataFile("subscribers.json");
+  if (raw === null) return [];
+
+  const parsed: unknown = JSON.parse(raw);
+  return Array.isArray(parsed) ? (parsed as Subscriber[]) : [];
 }
 
 async function writeAll(subscribers: Subscriber[]) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(
-    SUBSCRIBERS_FILE,
+  await writeDataFile(
+    "subscribers.json",
     `${JSON.stringify(subscribers, null, 2)}\n`,
-    "utf8",
   );
 }
 

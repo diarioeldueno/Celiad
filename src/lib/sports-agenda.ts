@@ -1,9 +1,6 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
+import { readDataFile, writeDataFile } from "./data-store";
 import { AR_TIME_ZONE, getDateKey, getInitials } from "./format";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const AGENDA_BACKUP_FILE = path.join(DATA_DIR, "agenda-cache.json");
 /** La agenda sin partidos en vivo se refresca cada 5 minutos. */
 const CACHE_TTL_MS = 5 * 60 * 1000;
 /** Con partidos en vivo, el minuto tiene que estar fresco. */
@@ -752,7 +749,9 @@ function selectMatches(matches: AgendaMatch[], todayKey: string) {
 
 async function readBackupAgenda() {
   try {
-    const raw = await fs.readFile(AGENDA_BACKUP_FILE, "utf8");
+    const raw = await readDataFile("agenda-cache.json");
+    if (raw === null) return null;
+
     const parsed = JSON.parse(raw) as Partial<SportsAgenda> | null;
     if (!parsed || !Array.isArray(parsed.matches)) return null;
 
@@ -763,21 +762,10 @@ async function readBackupAgenda() {
 }
 
 async function writeBackupAgenda(agenda: SportsAgenda) {
-  if (process.env.VERCEL) return;
-
-  try {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    await fs.writeFile(
-      AGENDA_BACKUP_FILE,
-      `${JSON.stringify(agenda, null, 2)}\n`,
-      "utf8",
-    );
-  } catch (error) {
-    console.warn(
-      "[agenda] No se pudo guardar el respaldo local.",
-      error instanceof Error ? error.message : error,
-    );
-  }
+  await writeDataFile(
+    "agenda-cache.json",
+    `${JSON.stringify(agenda, null, 2)}\n`,
+  );
 }
 
 async function buildAgenda(): Promise<SportsAgenda> {

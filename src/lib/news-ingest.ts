@@ -27,6 +27,8 @@ const ARTICLE_TIMEOUT_MS = 16_000;
 const MAX_FEED_BYTES = 2_000_000;
 const MAX_ARTICLE_BYTES = 2_500_000;
 const MAX_ARTICLE_TEXT = 8_000;
+/** Recorte del material que se envía a la IA para no superar límites de tokens. */
+const MAX_PROMPT_ARTICLE_TEXT = 6_000;
 /** Ventana ideal de frescura: las últimas 6 horas. */
 export const FRESH_WINDOW_MS = 6 * 60 * 60 * 1000;
 /** Ventana máxima, solo para completar el mínimo diario por sección. */
@@ -36,7 +38,7 @@ export const BREAKING_FRESH_MS = 90 * 60 * 1000;
 const FUTURE_TOLERANCE_MS = 10 * 60 * 1000;
 const MAX_IMAGES = 4;
 const TEMPERATURE = 0.4;
-const MIN_BODY_WORDS = 500;
+const MIN_BODY_WORDS = 320;
 const AI_TIMEOUT_MS = 60_000;
 /** Tope total de la cascada por nota: deja margen para el resto de la ingesta. */
 const AI_TOTAL_TIMEOUT_MS = 180_000;
@@ -1498,7 +1500,7 @@ Copete de referencia: ${article.description || item.description || "Sin copete."
 
 Texto de la nota original:
 """
-${article.text}
+${article.text.slice(0, MAX_PROMPT_ARTICLE_TEXT)}
 """
 ${rewriteBlock}
 

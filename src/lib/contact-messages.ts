@@ -1,13 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
-import path from "node:path";
+import { readDataFile, writeDataFile } from "./data-store";
 import {
   getSupabaseServerClient,
   isSupabaseWriteEnabled,
 } from "./supabase";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const CONTACTS_FILE = path.join(DATA_DIR, "contactos.json");
 const CONTACT_COLUMNS = "id,nombre,email,asunto,mensaje,creado_en";
 const SUPABASE_RETRY_MS = 10 * 60 * 1000;
 
@@ -94,7 +91,9 @@ function normalizeLocalContact(value: unknown): ContactMessage | null {
 
 async function readLocalContacts() {
   try {
-    const raw = await fs.readFile(CONTACTS_FILE, "utf8");
+    const raw = await readDataFile("contactos.json");
+    if (raw === null) return [];
+
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
 
@@ -112,11 +111,9 @@ async function readLocalContacts() {
 }
 
 async function writeLocalContacts(messages: ContactMessage[]) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(
-    CONTACTS_FILE,
+  await writeDataFile(
+    "contactos.json",
     `${JSON.stringify(messages, null, 2)}\n`,
-    "utf8",
   );
 }
 

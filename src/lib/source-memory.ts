@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
-import path from "node:path";
+import { readDataFile, writeDataFile } from "./data-store";
 import { sanitizeSources, sourceHost, sourceTitleFromUrl } from "./news-sources";
 import type { NewsSource } from "./news-types";
 import {
@@ -8,8 +7,6 @@ import {
   isSupabaseWriteEnabled,
 } from "./supabase";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const SOURCE_MEMORY_FILE = path.join(DATA_DIR, "fuentes-ia.json");
 const MAX_TAGS = 10;
 const SUPABASE_RETRY_MS = 10 * 60 * 1000;
 
@@ -249,7 +246,9 @@ function rowToSavedSource(row: FuenteRow): SavedSource | null {
 
 async function readLocalSources() {
   try {
-    const raw = await fs.readFile(SOURCE_MEMORY_FILE, "utf8");
+    const raw = await readDataFile("fuentes-ia.json");
+    if (raw === null) return [];
+
     const parsed: unknown = JSON.parse(raw);
     const list = Array.isArray(parsed) ? parsed : [];
 
@@ -267,11 +266,9 @@ async function readLocalSources() {
 }
 
 async function writeLocalSources(sources: SavedSource[]) {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(
-    SOURCE_MEMORY_FILE,
+  await writeDataFile(
+    "fuentes-ia.json",
     `${JSON.stringify(sources, null, 2)}\n`,
-    "utf8",
   );
 }
 

@@ -16,6 +16,8 @@ const DEFAULT_GEMINI_MODELS = [
   "gemini-3.1-flash-lite",
 ];
 const DEFAULT_TIMEOUT_MS = 55_000;
+/** Cloudflare redacta notas largas: le garantizamos al menos 45 segundos. */
+const CLOUDFLARE_MIN_TIMEOUT_MS = 45_000;
 
 /**
  * Consigna de sistema común a Groq y Cloudflare. No reemplaza las reglas
@@ -271,6 +273,10 @@ export async function generateJsonWithCascade(
   } else {
     const model =
       process.env.CLOUDFLARE_MODEL?.trim() || DEFAULT_CLOUDFLARE_MODEL;
+    const cloudflareTimeoutMs = Math.min(
+      remainingMs(),
+      Math.max(attemptTimeoutMs(), CLOUDFLARE_MIN_TIMEOUT_MS),
+    );
 
     try {
       const payload = await postJson(
@@ -286,7 +292,7 @@ export async function generateJsonWithCascade(
           max_tokens: Math.max(maxOutputTokens, 8192),
           response_format: { type: "json_object" },
         },
-        attemptTimeoutMs(),
+        cloudflareTimeoutMs,
         "Cloudflare Workers AI",
       );
       const text = readOpenAiText(payload);
