@@ -39,7 +39,7 @@ const MIN_BODY_WORDS = 500;
 const AI_TIMEOUT_MS = 75_000;
 const MAX_INGEST_LIMIT = 30;
 /** Hasta dos reescrituras completas si la nota no supera el umbral. */
-const MAX_REWRITES = 2;
+const MAX_REWRITES = 1;
 /** No se empieza una reescritura si no queda tiempo para terminarla. */
 const MIN_REWRITE_REMAINING_MS = 60_000;
 
@@ -1729,23 +1729,22 @@ async function writeWithAi(
   let lastError: Error | null = null;
 
   for (const model of models) {
-    try {
-      return await requestGeminiWithRetry({
-        model,
-        prompt,
-        apiKey,
-        item,
-        article,
-      });
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-      const status = (error as Error & { status?: number }).status;
-
-      if (status === 401 || status === 403) break;
-      // Si un modelo está saturado, se pasa al siguiente de la cadena.
-      await delay(status === 429 ? 1_500 : 250);
-    }
+  await delay(4500);
+  try {
+    return await requestGeminiWithRetry({
+      model,
+      prompt,
+      apiKey,
+      item,
+      article,
+    });
+  } catch (error) {
+    lastError = error instanceof Error ? error : new Error(String(error));
+    const status = (error as Error & { status?: number }).status;
+    if (status === 401 || status === 403) break;
+    await delay(status === 429 ? 4500 : 500);
   }
+}
 
   throw lastError ?? new Error("No se pudo redactar la nota.");
 }
@@ -2192,20 +2191,24 @@ export async function ingestNews(options: IngestOptions = {}) {
     consensus: detectConsensus(items, { maxAgeMs }),
   };
   const workingExisting = [...existing];
-  const maxAttempts = Math.max(limit * 3, 15);
-  let attempts = 0;
+  const maxAttempts = Math.min(Math.max(limit * 3, 8), 10);
+let attempts = 0;
 
-  for (const candidate of candidates) {
-    if (report.created >= limit) break;
-    if (attempts >= maxAttempts) break;
-    if (options.deadline && Date.now() >= options.deadline) break;
+for (const candidate of candidates) {
+  if (report.created >= limit) break;
+  if (attempts >= maxAttempts) break;
+  if (options.deadline && Date.now() >= options.deadline) break;
 
-    const category = candidateCategory(candidate);
-    if (remaining.size > 0 && (remaining.get(category) ?? 0) <= 0) {
-      continue;
-    }
+  const category = candidateCategory(candidate);
+  if (remaining.size > 0 && (remaining.get(category) ?? 0) <= 0) {
+    continue;
+  }
 
-    attempts += 1;
+  if (attempts > 0) {
+    await delay(4500);
+  }
+
+  attempts += 1;
 
     try {
       const result = await ingestOne(candidate, workingExisting, {
