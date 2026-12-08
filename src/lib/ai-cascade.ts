@@ -22,7 +22,7 @@ const DEFAULT_TIMEOUT_MS = 55_000;
  * editoriales del prompt de usuario: las refuerza y exige JSON limpio.
  */
 const SYSTEM_PROMPT =
-  "Sos un periodista y editor profesional argentino. Seguí al pie de la letra todas las reglas editoriales, de tono, extensión, estructura y formato indicadas en el prompt del usuario, y respondé ÚNICAMENTE con un objeto JSON válido que respete exactamente las claves y valores permitidos pedidos, sin markdown ni texto extra.";
+  "Sos un periodista y editor profesional argentino. Seguí al pie de la letra todas las reglas editoriales, de tono, extensión, estructura y formato indicadas en el prompt del usuario. El cuerpo de la noticia debe tener obligatoriamente al menos 500 palabras bien desarrolladas, con contexto, citas y subtítulos claros. Respondé ÚNICAMENTE con un objeto JSON válido que respete exactamente las claves y valores permitidos pedidos, sin markdown ni texto extra.";
 
 export type AiProvider = "groq" | "cloudflare" | "gemini";
 
@@ -39,6 +39,12 @@ export type GenerateJsonWithCascadeOptions = {
   totalTimeoutMs?: number;
   /** Cadena de modelos Gemini a probar, en orden. */
   geminiModels?: string[];
+  /**
+   * Validación opcional del JSON devuelto. Si lanza un error (por ejemplo,
+   * porque el borrador no llega al mínimo de palabras), la cascada descarta
+   * ese resultado y prueba el proveedor siguiente.
+   */
+  validate?: (data: Record<string, unknown>) => void | Promise<void>;
 };
 
 export type GenerateJsonWithCascadeResult = {
@@ -244,6 +250,7 @@ export async function generateJsonWithCascade(
       if (!text) throw new Error("Groq no devolvió texto.");
 
       const data = parseJsonObject(text);
+      await options.validate?.(data);
       console.info(`[ia] Redacción generada con Groq (${model}).`);
       return { data, provider: "groq" };
     } catch (error) {
@@ -276,7 +283,7 @@ export async function generateJsonWithCascade(
             { role: "user", content: prompt },
           ],
           temperature,
-          max_tokens: maxOutputTokens,
+          max_tokens: Math.max(maxOutputTokens, 8192),
           response_format: { type: "json_object" },
         },
         attemptTimeoutMs(),
@@ -286,6 +293,7 @@ export async function generateJsonWithCascade(
       if (!text) throw new Error("Cloudflare no devolvió texto.");
 
       const data = parseJsonObject(text);
+      await options.validate?.(data);
       console.info(
         `[ia] Redacción generada con Cloudflare Workers AI (${model}).`,
       );
@@ -353,6 +361,7 @@ export async function generateJsonWithCascade(
         if (!text) throw new Error("Gemini no devolvió texto.");
 
         const data = parseJsonObject(text);
+        await options.validate?.(data);
         console.info(`[ia] Redacción generada con Gemini (${model}).`);
         return { data, provider: "gemini" };
       } catch (error) {

@@ -1481,6 +1481,7 @@ ESTRUCTURA
 - titulo: entre 45 y 110 caracteres, informativo y directo, con un dato concreto. Si el material trae una cifra, monto, cantidad, fecha o edad, incluila en el título. Sin clickbait y sin inventar números.
 - bajada: 2 o 3 líneas (180 a 320 letras) con lo central y por qué importa. No repitas el título.
 - cuerpo: entre 550 y 800 palabras de párrafos. No cuentes subtítulos.
+- El cuerpo de la noticia debe tener obligatoriamente al menos 500 palabras bien desarrolladas, con contexto, citas y subtítulos claros.
 - Un subtítulo cada 2 o 3 párrafos con el formato exacto "## Texto del subtítulo".
 - Párrafos separados por una línea en blanco. No uses listas, tablas, HTML ni imágenes.
 - Categoría: elegí una sola de esta lista: ${CATEGORY_NAMES.join(", ")}. La categoría sugerida por el tema es "${inferredCategory}", pero corregila si el texto indica otra.
@@ -1613,6 +1614,11 @@ async function writeWithAi(
     totalTimeoutMs: AI_TOTAL_TIMEOUT_MS,
     responseSchema: INGEST_RESPONSE_SCHEMA,
     geminiModels: MODEL_CHAIN,
+    // Si un proveedor devuelve un JSON válido pero el borrador no llega al
+    // mínimo editorial, la cascada lo descarta y prueba el siguiente.
+    validate: (candidate) => {
+      normalizeDraft(candidate, item, article);
+    },
   });
 
   console.info(`[ingesta] Borrador generado por ${provider}.`);
