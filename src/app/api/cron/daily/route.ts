@@ -1,4 +1,4 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { runDailyEdition } from "@/lib/daily-edition";
 
@@ -14,18 +14,18 @@ async function handle(request: Request, mode: "refresh" | "close") {
   const url = new URL(request.url);
   const dryRun = url.searchParams.get("dryRun") === "1";
 
-  try {
-    const report = await runDailyEdition({ mode, dryRun });
-    return Response.json(report);
-  } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "No se pudo completar la edición diaria.";
+  after(async () => {
+    try {
+      await runDailyEdition({ mode, dryRun });
+    } catch (error) {
+      console.error("[edición diaria]", error);
+    }
+  });
 
-    console.error("[edición diaria]", error);
-    return Response.json({ error: message }, { status: 502 });
-  }
+  return Response.json(
+    { ok: true, status: "started", mode, dryRun },
+    { status: 202 }
+  );
 }
 
 export async function GET(request: Request) {

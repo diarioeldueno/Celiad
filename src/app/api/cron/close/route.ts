@@ -1,4 +1,4 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { runDailyEdition } from "@/lib/daily-edition";
 
@@ -14,18 +14,18 @@ async function handle(request: Request) {
   const url = new URL(request.url);
   const dryRun = url.searchParams.get("dryRun") === "1";
 
-  try {
-    const report = await runDailyEdition({ mode: "close", dryRun });
-    return Response.json(report);
-  } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "No se pudo completar el cierre diario.";
+  after(async () => {
+    try {
+      await runDailyEdition({ mode: "close", dryRun });
+    } catch (error) {
+      console.error("[cierre diario]", error);
+    }
+  });
 
-    console.error("[cierre diario]", error);
-    return Response.json({ error: message }, { status: 502 });
-  }
+  return Response.json(
+    { ok: true, status: "started", mode: "close", dryRun },
+    { status: 202 }
+  );
 }
 
 export async function GET(request: Request) {
