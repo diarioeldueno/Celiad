@@ -763,6 +763,8 @@ async function readBackupAgenda() {
 }
 
 async function writeBackupAgenda(agenda: SportsAgenda) {
+  if (process.env.VERCEL) return;
+
   try {
     await fs.mkdir(DATA_DIR, { recursive: true });
     await fs.writeFile(
