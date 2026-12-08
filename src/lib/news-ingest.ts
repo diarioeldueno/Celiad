@@ -54,7 +54,6 @@ const BROWSER_HEADERS = {
 const MODEL_CHAIN = [
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
-  "gemini-3.5-flash",
 ];
 
 type FeedConfig = {
@@ -1729,7 +1728,7 @@ async function writeWithAi(
   let lastError: Error | null = null;
 
   for (const model of models) {
-  await delay(4500);
+  await delay(6000);
   try {
     return await requestGeminiWithRetry({
       model,
@@ -1742,7 +1741,7 @@ async function writeWithAi(
     lastError = error instanceof Error ? error : new Error(String(error));
     const status = (error as Error & { status?: number }).status;
     if (status === 401 || status === 403) break;
-    await delay(status === 429 ? 4500 : 500);
+    await delay(status === 429 ? 6000 : 500);
   }
 }
 
@@ -2205,7 +2204,7 @@ for (const candidate of candidates) {
   }
 
   if (attempts > 0) {
-    await delay(4500);
+    await delay(6000);
   }
 
   attempts += 1;
