@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
-import { CeliadLogo } from "@/components/celiad-logo";
+import { CeliadWordmark } from "@/components/celiad-wordmark";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getSupabaseConfigStatus } from "@/lib/supabase";
 import { logoutAction } from "./auth-actions";
@@ -48,7 +48,11 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               aria-label="CELIAD, panel editorial"
               className="inline-flex transition-opacity hover:opacity-85"
             >
-              <CeliadLogo className="h-9 w-9" framed />
+              <CeliadWordmark
+                tone="light"
+                className="text-2xl"
+                taglineClassName="text-[6px] tracking-[0.18em] sm:text-[6.5px]"
+              />
             </Link>
             <span className="hidden border-l border-white/15 pl-4 text-[9px] font-bold uppercase tracking-[0.2em] text-white/45 sm:inline">
               Panel editorial

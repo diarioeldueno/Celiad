@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CeliadLogo } from "@/components/celiad-logo";
+import { CeliadWordmark } from "@/components/celiad-wordmark";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { SOCIAL_LINKS } from "@/lib/site-config";
 
@@ -125,9 +125,13 @@ export function SiteFooter() {
             <Link
               href="/"
               aria-label="CELIAD, ir a la portada"
-              className="inline-flex transition-opacity hover:opacity-85"
+              className="inline-flex max-w-full transition-opacity hover:opacity-85"
             >
-              <CeliadLogo className="h-12 w-12" framed />
+              <CeliadWordmark
+                tone="light"
+                className="text-[2.6rem]"
+                taglineClassName="text-[7.5px] tracking-[0.2em] sm:text-[8px]"
+              />
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
               Periodismo independiente para entender la política, la economía y

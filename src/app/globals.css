@@ -31,6 +31,26 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Marca tipográfica de CELIAD: serif de alto contraste y punto rojo. */
+.celiad-wordmark {
+  display: inline-block;
+  font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
+  font-weight: 600;
+  line-height: 0.82;
+  letter-spacing: -0.055em;
+  white-space: nowrap;
+}
+
+.celiad-wordmark__dot {
+  display: inline-block;
+  width: 0.12em;
+  height: 0.12em;
+  margin-left: 0.06em;
+  border-radius: 9999px;
+  background: var(--color-brand);
+  vertical-align: baseline;
+}
+
 ::selection {
   background: var(--color-brand);
   color: #ffffff;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { CeliadLogo } from "@/components/celiad-logo";
+import { CeliadWordmark } from "@/components/celiad-wordmark";
 import { SiteNav } from "@/components/site-nav";
 import { TodayDate } from "@/components/today-date";
 import { WeatherBadge, WeatherSkeleton } from "@/components/weather-badge";
@@ -62,25 +62,14 @@ export function SiteHeader() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-7xl px-4 pb-5 pt-7 text-center sm:px-6 sm:pb-6 sm:pt-9 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl px-4 pb-5 pt-6 text-center sm:px-6 sm:pb-6 sm:pt-8 lg:px-8">
         <Link
           href="/"
           aria-label="CELIAD, ir a la portada"
-          className="inline-block transition-opacity hover:opacity-85"
+          className="inline-flex max-w-full transition-opacity hover:opacity-85"
         >
-          <CeliadLogo
-            src="/logo-celiad-viejo.jpg"
-            width={1376}
-            height={768}
-            className="h-16 w-auto sm:h-20"
-            priority
-          />
+          <CeliadWordmark className="text-[3.35rem] sm:text-[4.5rem]" />
         </Link>
-        <div className="mx-auto mt-4 flex w-full max-w-md items-center gap-3 text-[9px] font-medium uppercase tracking-[0.28em] text-zinc-500 sm:text-[10px]">
-          <span aria-hidden="true" className="h-px flex-1 bg-rule" />
-          <span>Periodismo para leer el país</span>
-          <span aria-hidden="true" className="h-px flex-1 bg-rule" />
-        </div>
       </div>
 
       <Suspense

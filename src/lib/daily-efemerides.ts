@@ -6,12 +6,12 @@ import { createNews, getNews } from "./news";
 import type { NewsArticle, NewsSource } from "./news-types";
 
 /**
- * Efemérides y archivo del día.
+ * Efeméride del día.
  *
  * La fuente es la página de Wikipedia del día. De ahí salen los hechos, los
  * nacimientos y las fallecimientos con su año. Las fotos se piden a la API de
  * Wikimedia y se validan antes de publicar: si no hay una imagen real, la nota
- * no se crea.
+ * no se crea. Se publica una sola efeméride por día.
  */
 
 const WIKI_API = "https://es.wikipedia.org/w/api.php";
@@ -537,72 +537,9 @@ async function buildEfemeridesNote(date: Date): Promise<DraftNote> {
   };
 }
 
-async function buildArchiveNote(
-  date: Date,
-  options: { excludeImage?: string } = {},
-): Promise<DraftNote> {
-  const { day, monthName, label } = todayParts(date);
-  const wikitext = await fetchDateWikitext(day, monthName);
-  const births = parseEntries(readSection(wikitext, "Nacimientos"));
-  const deaths = parseEntries(readSection(wikitext, "Fallecimientos"));
-
-  if (births.length + deaths.length < 8) {
-    throw new Error("Wikipedia no devolvió suficientes nacimientos y fallecimientos.");
-  }
-
-  const selectedBirths = pickPeople(births, MAX_BIRTHS);
-  const selectedDeaths = pickPeople(deaths, MAX_DEATHS);
-  const pages = await enrichPages([
-    ...selectedBirths.map((entry) => entry.links[0] ?? ""),
-    ...selectedDeaths.map((entry) => entry.links[0] ?? ""),
-  ]);
-
-  const mainImage = await firstValidImage(
-    [...selectedBirths, ...selectedDeaths],
-    pages,
-    { exclude: options.excludeImage },
-  );
-
-  if (!mainImage) {
-    throw new Error(REAL_IMAGE_REQUIRED_MESSAGE);
-  }
-
-  const bodyParts = [
-    `La misma fecha reúne nombres propios de la política, la ciencia, el arte y la industria. Este archivo recorre las vidas de quienes nacieron y murieron un ${label}, con datos de la enciclopedia libre y una selección pensada para el lector argentino.`,
-    "## 🎂 Nacieron un " + label,
-    ...selectedBirths.map((entry) =>
-      entryParagraph(entry, pageForEntry(entry, pages)),
-    ),
-    "## 🕯️ Fallecieron un " + label,
-    ...selectedDeaths.map((entry) =>
-      entryParagraph(entry, pageForEntry(entry, pages)),
-    ),
-  ];
-
-  const sources: NewsSource[] = [
-    {
-      title: `Wikipedia: ${label}`,
-      url: datePageUrl(day, monthName),
-    },
-    ...[...selectedBirths, ...selectedDeaths]
-      .slice(0, 3)
-      .map((entry) => pageForEntry(entry, pages))
-      .filter((page): page is WikiPage => Boolean(page))
-      .map((page) => ({
-        title: `Wikipedia: ${page.title}`,
-        url: wikiPageUrl(page.title),
-      })),
-  ];
-
-  return {
-    title: `Nacimientos y fallecimientos del ${label}: las figuras que marcaron la fecha`,
-    volanta: "Archivo CELIAD",
-    excerpt: `Un recorrido por las vidas de quienes nacieron y murieron un ${label}, con sus aportes a la política, la ciencia, la cultura y la industria.`,
-    body: bodyParts.join("\n\n"),
-    image: mainImage.image,
-    imageReferer: mainImage.referer,
-    sources,
-  };
+/** Detecta cualquier nota de archivo del día, incluidas las viejas de nacimientos. */
+function isEfemeridesTitle(title: string) {
+  return /efem[eé]rides|nacimientos y fallecimientos/i.test(title);
 }
 
 async function publishNote(
@@ -610,12 +547,13 @@ async function publishNote(
   existing: NewsArticle[],
   dateKey: string,
 ): Promise<EfemeridesItemReport> {
-  // Las dos notas de archivo comparten la página del día como fuente. Por eso
-  // la idempotencia se controla por título y fecha, no por URL de referencia.
+  // La efeméride comparte la página del día como fuente. Por eso la
+  // idempotencia se controla por título y fecha, no por URL de referencia.
   const normalizedTitle = normalize(note.title);
   const duplicate = existing.some(
     (article) =>
       getDateKey(article.publishedAt) === dateKey &&
+      isEfemeridesTitle(article.title) &&
       normalize(article.title) === normalizedTitle,
   );
 
@@ -701,19 +639,16 @@ export async function publishDailyEfemerides(options: {
       getDateKey(article.publishedAt) === dateKey,
   );
 
+  // Una sola efeméride por día: si ya hay una nota de archivo publicada hoy
+  // (incluidas las viejas "Nacimientos y fallecimientos"), no se genera otra.
   const existingEfemerides = todaySpecial.find((article) =>
-    /efem[eé]rides/i.test(article.title),
+    isEfemeridesTitle(article.title),
   );
   const hasEfemerides = Boolean(existingEfemerides);
-  const hasArchive = todaySpecial.some((article) =>
-    /nacimientos y fallecimientos/i.test(article.title),
-  );
-  let usedImage = existingEfemerides?.image ?? "";
 
   if (!hasEfemerides) {
     try {
       const note = await buildEfemeridesNote(date);
-      usedImage = note.image;
       items.push(await publishNote(note, existing, dateKey));
     } catch (error) {
       items.push({
@@ -729,32 +664,7 @@ export async function publishDailyEfemerides(options: {
     items.push({
       status: "skipped",
       title: "Efemérides del día",
-      reason: "Las efemérides de hoy ya están publicadas.",
-    });
-  }
-
-  const createdCount = items.filter((item) => item.status === "created").length;
-  const currentCount = todaySpecial.length + createdCount;
-
-  if (currentCount < 2 && !hasArchive) {
-    try {
-      const note = await buildArchiveNote(date, { excludeImage: usedImage });
-      items.push(await publishNote(note, existing, dateKey));
-    } catch (error) {
-      items.push({
-        status: "error",
-        title: "Archivo del día",
-        reason:
-          error instanceof Error
-            ? error.message
-            : "No se pudo generar la nota de archivo.",
-      });
-    }
-  } else if (!hasArchive) {
-    items.push({
-      status: "skipped",
-      title: "Archivo del día",
-      reason: "La sección ya tiene dos notas publicadas hoy.",
+      reason: "La efeméride de hoy ya está publicada.",
     });
   }
 
@@ -776,5 +686,4 @@ export const efemeridesInternals = {
   buildExcerpt,
   capitalize,
   buildEfemeridesNote,
-  buildArchiveNote,
 };

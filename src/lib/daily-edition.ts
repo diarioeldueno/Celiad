@@ -22,19 +22,28 @@ import type { NewsArticle } from "./news-types";
 /**
  * Edición diaria automática.
  *
- * La regla es simple: cada sección tiene que terminar el día con al menos dos
- * notas publicadas. La edición cuenta lo que ya salió, completa los faltantes
- * con la ventana ideal de frescura (3 a 6 horas) y, solo al cierre, acepta
- * notas de hasta 12 horas para no dejar una sección vacía. Si no hay material
- * válido, lo informa: nunca publica una nota sin imagen real o con impacto
- * insuficiente.
+ * La regla es simple: cada sección informativa tiene que terminar el día con al
+ * menos dos notas publicadas; Informes especiales, con una sola efeméride. La
+ * edición cuenta lo que ya salió, completa los faltantes con la ventana ideal
+ * de frescura (3 a 6 horas) y, solo al cierre, acepta notas de hasta 12 horas
+ * para no dejar una sección vacía. Si no hay material válido, lo informa: nunca
+ * publica una nota sin imagen real o con impacto insuficiente.
  */
 
 export const DAILY_MIN_PER_SECTION = 2 as const;
+/** Informes especiales se cubre con una sola efeméride diaria. */
+export const DAILY_MIN_SPECIAL = 1 as const;
 export const DAILY_SECTIONS: CategoryName[] = CATEGORIES.map(
   (category) => category.name,
 );
-/** Informes especiales se completa con efemérides y archivo, no con ingesta. */
+
+function minFor(name: CategoryName) {
+  return name === "Informes especiales"
+    ? DAILY_MIN_SPECIAL
+    : DAILY_MIN_PER_SECTION;
+}
+
+/** Informes especiales se completa con una efeméride diaria, no con ingesta. */
 export const DAILY_INGEST_SECTIONS: CategoryName[] = DAILY_SECTIONS.filter(
   (name) => name !== "Informes especiales",
 );
@@ -113,7 +122,7 @@ function missingSections(
   sections: CategoryName[],
 ) {
   return sections.filter(
-    (name) => (counts[name] ?? 0) < DAILY_MIN_PER_SECTION,
+    (name) => (counts[name] ?? 0) < minFor(name),
   );
 }
 
@@ -133,7 +142,7 @@ function addCreated(
 
 function quotasFor(sections: CategoryName[]) {
   const quotas: Partial<Record<CategoryName, number>> = {};
-  for (const name of sections) quotas[name] = DAILY_MIN_PER_SECTION;
+  for (const name of sections) quotas[name] = minFor(name);
   return quotas;
 }
 
@@ -299,7 +308,7 @@ export async function runDailyEdition(
       finishedAt: new Date().toISOString(),
       counts,
       targets: Object.fromEntries(
-        DAILY_SECTIONS.map((name) => [name, DAILY_MIN_PER_SECTION]),
+        DAILY_SECTIONS.map((name) => [name, minFor(name)]),
       ) as Partial<Record<CategoryName, number>>,
       missingBefore,
       missingAfter,
@@ -446,7 +455,7 @@ export async function runDailyEdition(
     );
   }
 
-  if (!options.skipEfemerides && specialBefore < DAILY_MIN_PER_SECTION) {
+  if (!options.skipEfemerides && specialBefore < DAILY_MIN_SPECIAL) {
     existing = await getNews();
 
     if (Date.now() < deadline - 40_000) {
@@ -553,7 +562,7 @@ export async function runDailyEdition(
     finishedAt: new Date().toISOString(),
     counts,
     targets: Object.fromEntries(
-      DAILY_SECTIONS.map((name) => [name, DAILY_MIN_PER_SECTION]),
+      DAILY_SECTIONS.map((name) => [name, minFor(name)]),
     ) as Partial<Record<CategoryName, number>>,
     missingBefore,
     missingAfter,

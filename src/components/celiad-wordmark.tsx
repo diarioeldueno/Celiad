@@ -33,7 +33,7 @@ export function CeliadWordmark({
       </span>
       {tagline && (
         <span
-          className={`mt-2 flex w-full items-center gap-2 text-[6.5px] font-medium uppercase tracking-[0.22em] sm:text-[9px] sm:tracking-[0.26em] ${taglineColor} ${taglineClassName}`}
+          className={`mt-2 flex w-full items-center gap-2 text-[7px] font-medium uppercase tracking-[0.22em] sm:text-[9.5px] sm:tracking-[0.26em] ${taglineColor} ${taglineClassName}`}
         >
           <span
             aria-hidden="true"

@@ -1,4 +1,5 @@
 import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { generateJsonWithCascade } from "@/lib/ai-cascade";
 import { CATEGORY_NAMES } from "@/lib/categories";
 import { AR_TIME_ZONE } from "@/lib/format";
 import {
@@ -102,36 +103,6 @@ type EfemeridesContext = {
   sourceUrl: string;
   text: string;
 };
-
-type GeminiPayload = {
-  candidates?: {
-    content?: {
-      parts?: { text?: string; thought?: boolean }[];
-    };
-  }[];
-  error?: { message?: string };
-};
-
-class GeminiRequestError extends Error {
-  status: number;
-  retryable: boolean;
-  model: string;
-
-  constructor(
-    message: string,
-    options: { status?: number; retryable?: boolean; model?: string } = {},
-  ) {
-    super(message);
-    this.name = "GeminiRequestError";
-    this.status = options.status ?? 0;
-    this.retryable = options.retryable ?? true;
-    this.model = options.model ?? "";
-  }
-}
-
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 function isHttpUrl(value: string) {
   try {
@@ -822,186 +793,51 @@ ${material}
 Devolvé únicamente un objeto JSON con las claves volanta, titulo, bajada, categoria, cuerpo y fuentes. El cuerpo debe incluir los subtítulos con el formato indicado y no debe incluir imágenes ni URLs.`;
 }
 
-function mapGeminiError(
-  model: string,
-  status: number,
-  detail: string | undefined,
-) {
-  const normalized = (detail ?? "").toLowerCase();
-  const retryable =
-    status === 429 ||
-    status === 503 ||
-    /high demand|overload|unavailable|try again|rate limit|quota|temporar/.test(
-      normalized,
-    );
-
-  if (status === 429) {
-    return new GeminiRequestError(
-      "El servicio de IA alcanzó el límite de uso. Esperá unos minutos y volvé a intentar.",
-      { status, retryable: true, model },
-    );
-  }
-
-  if (status === 503 || /high demand|overload|unavailable/.test(normalized)) {
-    return new GeminiRequestError(
-      "El servicio de IA está saturado en este momento. Estamos probando modelos alternativos; si no responden, volvé a intentar en unos minutos.",
-      { status, retryable: true, model },
-    );
-  }
-
-  if (status === 401 || status === 403) {
-    return new GeminiRequestError(
-      "La clave de Gemini no es válida o no tiene permisos. Revisá GEMINI_API_KEY en .env.local.",
-      { status, retryable: false, model },
-    );
-  }
-
-  if (status === 404) {
-    return new GeminiRequestError(
-      `El modelo ${model} no está disponible. Se probará con otro modelo.`,
-      { status, retryable: true, model },
-    );
-  }
-
-  return new GeminiRequestError(
-    detail
-      ? `Gemini no pudo redactar: ${detail}`
-      : `Gemini respondió con un error ${status}.`,
-    { status, retryable, model },
-  );
-}
-
-async function requestGemini(input: {
-  model: string;
-  prompt: string;
-  apiKey: string;
-  allowedSources: NewsSource[];
-  fallbackSources: NewsSource[];
-}) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    input.model,
-  )}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
-
-  const response = await fetch(endpoint, {
-    method: "POST",
-    signal: AbortSignal.timeout(90_000),
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: input.prompt }],
+const ADMIN_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    volanta: { type: "STRING" },
+    titulo: { type: "STRING" },
+    bajada: { type: "STRING" },
+    categoria: { type: "STRING", enum: CATEGORY_NAMES },
+    cuerpo: { type: "STRING" },
+    fuentes: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          titulo: { type: "STRING" },
+          url: { type: "STRING" },
         },
-      ],
-      generationConfig: {
-        temperature: TEMPERATURE,
-        topP: 0.9,
-        maxOutputTokens: 8192,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: "OBJECT",
-          properties: {
-            volanta: { type: "STRING" },
-            titulo: { type: "STRING" },
-            bajada: { type: "STRING" },
-            categoria: { type: "STRING", enum: CATEGORY_NAMES },
-            cuerpo: { type: "STRING" },
-            fuentes: {
-              type: "ARRAY",
-              items: {
-                type: "OBJECT",
-                properties: {
-                  titulo: { type: "STRING" },
-                  url: { type: "STRING" },
-                },
-                required: ["titulo", "url"],
-                propertyOrdering: ["titulo", "url"],
-              },
-            },
-          },
-          required: [
-            "volanta",
-            "titulo",
-            "bajada",
-            "categoria",
-            "cuerpo",
-            "fuentes",
-          ],
-          propertyOrdering: [
-            "volanta",
-            "titulo",
-            "bajada",
-            "categoria",
-            "cuerpo",
-            "fuentes",
-          ],
-        },
+        required: ["titulo", "url"],
+        propertyOrdering: ["titulo", "url"],
       },
-    }),
-  });
+    },
+  },
+  required: [
+    "volanta",
+    "titulo",
+    "bajada",
+    "categoria",
+    "cuerpo",
+    "fuentes",
+  ],
+  propertyOrdering: [
+    "volanta",
+    "titulo",
+    "bajada",
+    "categoria",
+    "cuerpo",
+    "fuentes",
+  ],
+} as const;
 
-  const payload = (await response.json().catch(() => null)) as
-    | GeminiPayload
-    | null;
+function finalAiErrorMessage(lastError: Error | null) {
+  const detail = lastError?.message?.trim();
 
-  if (!response.ok) {
-    throw mapGeminiError(
-      input.model,
-      response.status,
-      payload?.error?.message,
-    );
-  }
-
-  const text =
-    payload?.candidates?.[0]?.content?.parts
-      ?.filter((part) => !part.thought && part.text)
-      .map((part) => part.text)
-      .join("") ?? "";
-
-  if (!text) {
-    throw new GeminiRequestError(
-      "Gemini no devolvió texto. Se probará con otro modelo.",
-      { retryable: true, model: input.model },
-    );
-  }
-
-  const cleaned = text
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(cleaned);
-  } catch {
-    throw new GeminiRequestError(
-      "Gemini devolvió una respuesta que no es JSON válido. Se probará con otro modelo.",
-      { retryable: true, model: input.model },
-    );
-  }
-
-  return normalizeDraft(
-    parsed,
-    input.allowedSources,
-    input.fallbackSources,
-  );
-}
-
-function finalAiErrorMessage(lastError: Error | null, models: string[]) {
-  const tried = models.join(", ");
-
-  if (
-    lastError instanceof GeminiRequestError &&
-    lastError.status === 401
-  ) {
-    return lastError.message;
-  }
-
-  if (lastError instanceof GeminiRequestError && lastError.status === 429) {
-    return `${lastError.message} Modelos probados: ${tried}.`;
-  }
-
-  return `No pudimos generar la nota porque el servicio de IA está saturado o no responde. Probamos con ${tried}. Volvé a intentar en unos minutos.`;
+  return `No pudimos generar la nota porque los proveedores de IA (Groq, Cloudflare y Gemini) no respondieron.${
+    detail ? ` Último error: ${detail}` : ""
+  } Volvé a intentar en unos minutos.`;
 }
 
 async function generateWithGemini(input: {
@@ -1012,75 +848,54 @@ async function generateWithGemini(input: {
   /** Cantidad mínima de subtítulos. Evita notas de archivo sin estructura. */
   minHeadings?: number;
 }) {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-
-  if (!apiKey) {
-    throw new Error(
-      "Falta configurar GEMINI_API_KEY en .env.local para usar la redacción con IA.",
-    );
-  }
-
   const configured = (process.env.GEMINI_MODEL?.trim() || "").replace(
     /^models\//,
     "",
   );
-  const models = [...new Set([configured, ...MODEL_CHAIN].filter(Boolean))];
+  const geminiModels = [
+    ...new Set([configured, ...MODEL_CHAIN].filter(Boolean)),
+  ];
   let bestDraft: AiDraft | null = null;
   let lastError: Error | null = null;
 
-  for (const model of models) {
-    for (const extended of [false, true]) {
-      try {
-        const draft = await requestGemini({
-          model,
-          prompt: input.promptFor(extended),
-          apiKey,
-          allowedSources: input.allowedSources,
-          fallbackSources: input.fallbackSources,
-        });
-        const words = draftWordCount(draft.cuerpo);
-        const headings = draftHeadingCount(draft.cuerpo);
-        const minHeadings = input.minHeadings ?? 0;
-        const quality = words + headings * 40;
+  for (const extended of [false, true]) {
+    try {
+      const { data, provider } = await generateJsonWithCascade({
+        prompt: input.promptFor(extended),
+        temperature: TEMPERATURE,
+        maxOutputTokens: 8192,
+        timeoutMs: 45_000,
+        totalTimeoutMs: 120_000,
+        responseSchema: ADMIN_RESPONSE_SCHEMA,
+        geminiModels,
+      });
+      const draft = normalizeDraft(
+        data,
+        input.allowedSources,
+        input.fallbackSources,
+      );
+      const words = draftWordCount(draft.cuerpo);
+      const headings = draftHeadingCount(draft.cuerpo);
+      const minHeadings = input.minHeadings ?? 0;
+      const quality = words + headings * 40;
+      const bestQuality = bestDraft
+        ? draftWordCount(bestDraft.cuerpo) +
+          draftHeadingCount(bestDraft.cuerpo) * 40
+        : -1;
 
-        if (
-          !bestDraft ||
-          quality >
-            draftWordCount(bestDraft.cuerpo) +
-              draftHeadingCount(bestDraft.cuerpo) * 40
-        ) {
-          bestDraft = draft;
-        }
-
-        if (words >= input.minWords && headings >= minHeadings) return draft;
-
-        console.warn(
-          `[redactar] ${model} devolvió ${words} palabras y ${headings} subtítulos; se reintenta con una consigna más extensa.`,
-        );
-
-        if (!extended) {
-          await delay(500);
-          continue;
-        }
-
-        break;
-      } catch (error) {
-        lastError = error instanceof Error ? error : new Error(String(error));
-        const retryable =
-          error instanceof GeminiRequestError ? error.retryable : true;
-
-        console.warn(
-          `[redactar] ${model} falló: ${lastError.message}`,
-        );
-
-        if (!retryable) throw lastError;
-
-        if (error instanceof GeminiRequestError && error.status === 429) {
-          await delay(1_200);
-        }
-
-        break;
+      if (!bestDraft || quality > bestQuality) {
+        bestDraft = draft;
       }
+
+      if (words >= input.minWords && headings >= minHeadings) return draft;
+
+      console.warn(
+        `[redactar] ${provider} devolvió ${words} palabras y ${headings} subtítulos; se reintenta con una consigna más extensa.`,
+      );
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      console.warn(`[redactar] La cascada de IA falló: ${lastError.message}`);
+      break;
     }
   }
 
@@ -1093,7 +908,7 @@ async function generateWithGemini(input: {
     return bestDraft;
   }
 
-  throw new Error(finalAiErrorMessage(lastError, models));
+  throw new Error(finalAiErrorMessage(lastError));
 }
 
 export async function POST(request: Request) {

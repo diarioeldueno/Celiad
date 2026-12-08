@@ -6,6 +6,7 @@ import {
   type Category,
 } from "./categories";
 import { getDateKey } from "./format";
+import { generateJsonWithCascade } from "./ai-cascade";
 import { analyzeImpact, meetsAutoPublishThreshold, type ImpactReport } from "./impact-score";
 import { createNews, getNews } from "./news";
 import {
@@ -36,7 +37,9 @@ const FUTURE_TOLERANCE_MS = 10 * 60 * 1000;
 const MAX_IMAGES = 4;
 const TEMPERATURE = 0.4;
 const MIN_BODY_WORDS = 500;
-const AI_TIMEOUT_MS = 75_000;
+const AI_TIMEOUT_MS = 60_000;
+/** Tope total de la cascada por nota: deja margen para el resto de la ingesta. */
+const AI_TOTAL_TIMEOUT_MS = 180_000;
 const MAX_INGEST_LIMIT = 30;
 /** Hasta dos reescrituras completas si la nota no supera el umbral. */
 const MAX_REWRITES = 1;
@@ -248,15 +251,6 @@ type RewriteContext = {
   attempt: number;
   previous: AiDraft;
   impact: ImpactReport;
-};
-
-type GeminiPayload = {
-  candidates?: {
-    content?: {
-      parts?: { text?: string; thought?: boolean }[];
-    };
-  }[];
-  error?: { message?: string };
 };
 
 export type IngestItemReport = {
@@ -1576,137 +1570,33 @@ function normalizeDraft(
   };
 }
 
-async function requestGemini(input: {
-  model: string;
-  prompt: string;
-  apiKey: string;
-  item: FeedItem;
-  article: ExtractedArticle;
-}) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    input.model,
-  )}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
-
-  const response = await fetch(endpoint, {
-    method: "POST",
-    signal: AbortSignal.timeout(AI_TIMEOUT_MS),
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: input.prompt }],
-        },
-      ],
-      generationConfig: {
-        temperature: TEMPERATURE,
-        topP: 0.9,
-        maxOutputTokens: 8192,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: "OBJECT",
-          properties: {
-            volanta: { type: "STRING" },
-            titulo: { type: "STRING" },
-            bajada: { type: "STRING" },
-            categoria: { type: "STRING", enum: CATEGORY_NAMES },
-            alcance: {
-              type: "STRING",
-              enum: ["argentina", "internacional", "global"],
-            },
-            cuerpo: { type: "STRING" },
-          },
-          required: [
-            "volanta",
-            "titulo",
-            "bajada",
-            "categoria",
-            "alcance",
-            "cuerpo",
-          ],
-          propertyOrdering: [
-            "volanta",
-            "titulo",
-            "bajada",
-            "categoria",
-            "alcance",
-            "cuerpo",
-          ],
-        },
-      },
-    }),
-  });
-
-  const payload = (await response.json().catch(() => null)) as
-    | GeminiPayload
-    | null;
-
-  if (!response.ok) {
-    const detail = payload?.error?.message ?? "";
-    const error = new Error(
-      /quota|rate limit|429/i.test(detail)
-        ? "El servicio de IA alcanzó el límite de uso."
-        : `Gemini respondió ${response.status}.`,
-    );
-    (error as Error & { status?: number }).status = response.status;
-    throw error;
-  }
-
-  const text =
-    payload?.candidates?.[0]?.content?.parts
-      ?.filter((part) => !part.thought && part.text)
-      .map((part) => part.text)
-      .join("") ?? "";
-
-  if (!text) throw new Error("Gemini no devolvió texto.");
-
-  const cleaned = text
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(cleaned);
-  } catch {
-    throw new Error("Gemini devolvió un JSON inválido.");
-  }
-
-  return normalizeDraft(parsed, input.item, input.article);
-}
-
-async function requestGeminiWithRetry(input: {
-  model: string;
-  prompt: string;
-  apiKey: string;
-  item: FeedItem;
-  article: ExtractedArticle;
-}) {
-  const attempts = 3;
-  let lastError: Error | null = null;
-
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    try {
-      return await requestGemini(input);
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-      const status = (error as Error & { status?: number }).status;
-
-      // Un error de credenciales no se arregla reintentando.
-      if (status === 401 || status === 403) throw lastError;
-
-      const retryable = status === 429 || (status ?? 0) >= 500;
-      if (!retryable || attempt === attempts - 1) throw lastError;
-
-      // Backoff exponencial con un pequeño jitter para no sincronizar los
-      // reintentos cuando hay varias notas en paralelo.
-      const wait = 3_000 * (attempt + 1) + Math.round(Math.random() * 500);
-await delay(wait);
-    }
-  }
-
-  throw lastError ?? new Error("No se pudo redactar la nota.");
-}
+/**
+ * Esquema de respuesta que usa Gemini cuando le toca el turno. Groq y
+ * Cloudflare respetan las mismas claves porque el prompt editorial no cambia.
+ */
+const INGEST_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    volanta: { type: "STRING" },
+    titulo: { type: "STRING" },
+    bajada: { type: "STRING" },
+    categoria: { type: "STRING", enum: CATEGORY_NAMES },
+    alcance: {
+      type: "STRING",
+      enum: ["argentina", "internacional", "global"],
+    },
+    cuerpo: { type: "STRING" },
+  },
+  required: ["volanta", "titulo", "bajada", "categoria", "alcance", "cuerpo"],
+  propertyOrdering: [
+    "volanta",
+    "titulo",
+    "bajada",
+    "categoria",
+    "alcance",
+    "cuerpo",
+  ],
+} as const;
 
 async function writeWithAi(
   item: FeedItem,
@@ -1714,38 +1604,19 @@ async function writeWithAi(
   inferredCategory: CategoryName,
   rewrite?: RewriteContext,
 ): Promise<AiDraft> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    throw new Error("Falta configurar GEMINI_API_KEY.");
-  }
-
-  const configured = (process.env.GEMINI_MODEL?.trim() || "").replace(
-    /^models\//,
-    "",
-  );
-  const models = [...new Set([configured, ...MODEL_CHAIN].filter(Boolean))];
   const prompt = buildPrompt(item, article, inferredCategory, rewrite);
-  let lastError: Error | null = null;
+  const { data, provider } = await generateJsonWithCascade({
+    prompt,
+    temperature: TEMPERATURE,
+    maxOutputTokens: 8192,
+    timeoutMs: AI_TIMEOUT_MS,
+    totalTimeoutMs: AI_TOTAL_TIMEOUT_MS,
+    responseSchema: INGEST_RESPONSE_SCHEMA,
+    geminiModels: MODEL_CHAIN,
+  });
 
-  for (const model of models) {
-  await delay(6000);
-  try {
-    return await requestGeminiWithRetry({
-      model,
-      prompt,
-      apiKey,
-      item,
-      article,
-    });
-  } catch (error) {
-    lastError = error instanceof Error ? error : new Error(String(error));
-    const status = (error as Error & { status?: number }).status;
-    if (status === 401 || status === 403) break;
-    await delay(status === 429 || (status ?? 0) >= 500 ? 6000 : 500);
-  }
-}
-
-  throw lastError ?? new Error("No se pudo redactar la nota.");
+  console.info(`[ingesta] Borrador generado por ${provider}.`);
+  return normalizeDraft(data, item, article);
 }
 
 function insertInlineImages(body: string, images: IngestImage[]) {
