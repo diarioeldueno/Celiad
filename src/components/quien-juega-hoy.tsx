@@ -34,7 +34,7 @@ function MatchRow({ match }: { match: AgendaMatch }) {
             />
           )}
           {!match.isToday && (
-            <span className="mr-1 font-semibold text-zinc-400">
+            <span className="mr-1 font-semibold text-zinc-500">
               {match.dayLabel} ·
             </span>
           )}
@@ -118,7 +118,7 @@ export async function QuienJuegaHoy() {
         </p>
       )}
 
-      <div className="border-t border-rule px-5 py-2.5 text-[9px] leading-relaxed text-zinc-400">
+      <div className="border-t border-rule px-5 py-2.5 text-[9px] leading-relaxed text-zinc-500">
         Datos de ESPN · Horarios de Argentina
         {agenda.source === "backup"
           ? " · Última agenda guardada"

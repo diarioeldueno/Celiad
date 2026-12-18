@@ -8,6 +8,7 @@ import {
 import { getDateKey } from "./format";
 import { generateJsonWithCascade } from "./ai-cascade";
 import { analyzeImpact, meetsAutoPublishThreshold, type ImpactReport } from "./impact-score";
+import { parseImportanceScore } from "./importance";
 import { createNews, getNews } from "./news";
 import {
   ARGENTINA_PATTERN,
@@ -246,6 +247,7 @@ type AiDraft = {
   bajada: string;
   categoria: CategoryName;
   alcance?: "argentina" | "internacional" | "global";
+  importanceScore: number;
   cuerpo: string;
 };
 
@@ -1482,6 +1484,7 @@ ESTRUCTURA
 - volanta: 2 a 5 palabras, sin punto final.
 - titulo: entre 45 y 110 caracteres, informativo y directo, con un dato concreto. Si el material trae una cifra, monto, cantidad, fecha o edad, incluila en el título. Sin clickbait y sin inventar números.
 - bajada: 2 o 3 líneas (180 a 320 letras) con lo central y por qué importa. No repitas el título.
+- importanceScore: entero del 1 al 10 que mide la relevancia informativa de la nota (10 = impacto nacional excepcional; 7 o más = tema principal del día; 5 = relevancia media; 1 a 4 = interés acotado). Devolvelo como número, no como texto.
 - cuerpo: entre 550 y 800 palabras de párrafos. No cuentes subtítulos.
 - El cuerpo de la noticia debe tener obligatoriamente al menos 500 palabras bien desarrolladas, con contexto, citas y subtítulos claros.
 - Un subtítulo cada 2 o 3 párrafos con el formato exacto "## Texto del subtítulo".
@@ -1504,7 +1507,7 @@ ${article.text.slice(0, MAX_PROMPT_ARTICLE_TEXT)}
 """
 ${rewriteBlock}
 
-Devolvé únicamente un objeto JSON con las claves volanta, titulo, bajada, categoria, alcance y cuerpo.`;
+Devolvé únicamente un objeto JSON con las claves volanta, titulo, bajada, categoria, alcance, importanceScore y cuerpo.`;
 }
 
 function normalizeDraft(
@@ -1569,6 +1572,7 @@ function normalizeDraft(
     bajada,
     categoria,
     alcance,
+    importanceScore: parseImportanceScore(draft.importanceScore),
     cuerpo,
   };
 }
@@ -1588,15 +1592,29 @@ const INGEST_RESPONSE_SCHEMA = {
       type: "STRING",
       enum: ["argentina", "internacional", "global"],
     },
+    importanceScore: {
+      type: "NUMBER",
+      description:
+        "Entero del 1 al 10 según la relevancia informativa de la nota.",
+    },
     cuerpo: { type: "STRING" },
   },
-  required: ["volanta", "titulo", "bajada", "categoria", "alcance", "cuerpo"],
+  required: [
+    "volanta",
+    "titulo",
+    "bajada",
+    "categoria",
+    "alcance",
+    "importanceScore",
+    "cuerpo",
+  ],
   propertyOrdering: [
     "volanta",
     "titulo",
     "bajada",
     "categoria",
     "alcance",
+    "importanceScore",
     "cuerpo",
   ],
 } as const;
@@ -1916,6 +1934,7 @@ async function ingestOne(
     opinion: false,
     showOnHome: true,
     showInSection: true,
+    importanceScore: draft.importanceScore,
   });
 
   await rememberSources(sources, {

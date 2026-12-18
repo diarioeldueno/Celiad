@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InstitutionalHeader } from "@/components/institutional-header";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Publicidad",
   description:
     "Formatos publicitarios de Celiad y cómo contactar al equipo comercial.",
-};
+  path: "/publicidad",
+});
 
 const FORMATS = [
   {

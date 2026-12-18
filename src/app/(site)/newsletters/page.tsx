@@ -3,14 +3,16 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { NewsletterForm } from "@/components/newsletter-form";
-import { formatLongDate, formatTime } from "@/lib/format";
+import { formatLongDate, formatTime, toArgentinaIso } from "@/lib/format";
 import { getNewsletterCampaigns } from "@/lib/newsletter-campaigns";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Newsletters",
   description:
     "La mañana de Celiad: una selección diaria de las noticias más importantes, curada por la redacción y enviada a tu correo.",
-};
+  path: "/newsletters",
+});
 
 const BENEFITS = [
   {
@@ -181,10 +183,10 @@ async function NewslettersContent() {
             {latestCampaign ? (
               <>
                 <article className="mt-6 border-l-4 border-brand bg-white p-5 shadow-sm sm:p-6">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-400">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500">
                     <span className="text-brand">Última edición</span>
                     <span aria-hidden="true">·</span>
-                    <time dateTime={latestCampaign.sentAt}>
+                    <time dateTime={toArgentinaIso(latestCampaign.sentAt)}>
                       {formatLongDate(latestCampaign.sentAt)}
                     </time>
                     <span aria-hidden="true">·</span>
@@ -222,8 +224,8 @@ async function NewslettersContent() {
                           {campaign.subject}
                         </p>
                         <time
-                          dateTime={campaign.sentAt}
-                          className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400"
+                          dateTime={toArgentinaIso(campaign.sentAt)}
+                          className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500"
                         >
                           {formatLongDate(campaign.sentAt)}
                         </time>
@@ -335,7 +337,7 @@ async function NewslettersContent() {
                   Todas las noticias
                   <span
                     aria-hidden="true"
-                    className="text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
+                    className="text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
                   >
                     →
                   </span>
@@ -349,7 +351,7 @@ async function NewslettersContent() {
                   Opinión
                   <span
                     aria-hidden="true"
-                    className="text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
+                    className="text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
                   >
                     →
                   </span>
@@ -363,7 +365,7 @@ async function NewslettersContent() {
                   Edición impresa
                   <span
                     aria-hidden="true"
-                    className="text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
+                    className="text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
                   >
                     →
                   </span>

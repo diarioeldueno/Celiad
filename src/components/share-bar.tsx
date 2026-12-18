@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { buildXShareLink } from "@/lib/share-x";
 
 type ShareBarProps = {
   url: string;
@@ -8,7 +9,7 @@ type ShareBarProps = {
 };
 
 const buttonClass =
-  "inline-flex items-center justify-center border border-rule bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-zinc-600 transition-colors hover:border-brand hover:text-brand";
+  "inline-flex cursor-pointer items-center justify-center border border-rule bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-zinc-600 transition-colors hover:border-brand hover:text-brand";
 
 export function ShareBar({ url, title }: ShareBarProps) {
   const [copied, setCopied] = useState(false);
@@ -16,6 +17,7 @@ export function ShareBar({ url, title }: ShareBarProps) {
 
   const encodedUrl = encodeURIComponent(url);
   const encodedTitle = encodeURIComponent(title);
+  const xShare = buildXShareLink({ title, url });
 
   async function copyLink() {
     setCopyError(false);
@@ -45,7 +47,7 @@ export function ShareBar({ url, title }: ShareBarProps) {
 
   return (
     <div className="flex flex-wrap items-center gap-2 border-y border-rule py-3">
-      <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+      <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-500">
         Compartir
       </span>
 
@@ -58,9 +60,10 @@ export function ShareBar({ url, title }: ShareBarProps) {
         WhatsApp
       </a>
       <a
-        href={`https://twitter.com/intent/tweet?text=${encodedTitle}&url=${encodedUrl}`}
+        href={xShare.href}
         target="_blank"
         rel="noopener noreferrer"
+        aria-label="Compartir en X"
         className={buttonClass}
       >
         X

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InstitutionalHeader } from "@/components/institutional-header";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Términos y condiciones",
   description:
     "Condiciones de uso del sitio de Celiad, propiedad intelectual, enlaces y responsabilidad editorial.",
-};
+  path: "/terminos-y-condiciones",
+});
 
 export default function TermsPage() {
   return (

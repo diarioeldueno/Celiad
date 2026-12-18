@@ -4,14 +4,16 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { NewsImage } from "@/components/news-image";
 import { getCategoryHref } from "@/lib/categories";
-import { formatTime } from "@/lib/format";
+import { formatTime, toArgentinaIso } from "@/lib/format";
 import { getBreakingNews } from "@/lib/news";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Último momento",
   description:
     "Alertas y noticias en desarrollo, actualizadas por la redacción de Celiad.",
-};
+  path: "/ultimo-momento",
+});
 
 function LiveDot() {
   return (
@@ -62,7 +64,7 @@ async function BreakingContent() {
             <li key={article.id} className="py-6">
               <div className="grid gap-4 sm:grid-cols-[72px_minmax(0,1fr)_150px] sm:items-start">
                 <time
-                  dateTime={article.publishedAt}
+                  dateTime={toArgentinaIso(article.publishedAt)}
                   className="text-sm font-bold tabular-nums tracking-wide text-brand"
                 >
                   {formatTime(article.publishedAt)}
@@ -98,7 +100,7 @@ async function BreakingContent() {
                 >
                   <NewsImage
                     src={article.image}
-                    alt={article.title}
+                    alt={`Imagen de la nota: ${article.title}`}
                     sizes="150px"
                     className="object-cover transition-transform duration-700 hover:scale-[1.05]"
                   />

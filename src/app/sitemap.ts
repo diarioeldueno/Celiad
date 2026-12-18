@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { CATEGORIES } from "@/lib/categories";
-import { getRecentPublicNews } from "@/lib/news";
-import { absoluteUrl } from "@/lib/site-url";
+import { isRealNewsImage } from "@/lib/news-image";
+import { getPublicNews } from "@/lib/news";
+import { absoluteUrl, toAbsoluteUrl } from "@/lib/site-url";
 
 function validDate(value: string | undefined, fallback: Date) {
   if (!value) return fallback;
@@ -12,14 +13,14 @@ function validDate(value: string | undefined, fallback: Date) {
 }
 
 /**
- * El sitemap se arma en cada request para que las notas nuevas aparezcan sin
- * esperar un redeploy. getRecentPublicNews usa Supabase cuando está configurado
- * y cae al respaldo local si todavía no hay credenciales.
+ * Sitemap general. Se arma en cada request para que las notas nuevas aparezcan
+ * sin esperar un redeploy. Incluye portada, secciones, páginas institucionales,
+ * newsletters y todas las notas públicas con su imagen principal.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
 
-  const articles = await getRecentPublicNews();
+  const articles = await getPublicNews();
   const now = new Date();
   const latest = articles[0];
   const latestDate = validDate(latest?.updatedAt ?? latest?.publishedAt, now);
@@ -58,6 +59,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: breakingDate,
       changeFrequency: "hourly",
       priority: 0.9,
+    },
+    {
+      url: absoluteUrl("/newsletters"),
+      lastModified: latestDate,
+      changeFrequency: "daily",
+      priority: 0.5,
     },
     {
       url: absoluteUrl("/edicion-impresa"),
@@ -130,6 +137,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: validDate(article.updatedAt ?? article.publishedAt, now),
     changeFrequency: "weekly",
     priority: 0.6,
+    ...(isRealNewsImage(article.image)
+      ? { images: [toAbsoluteUrl(article.image)] }
+      : {}),
   }));
 
   return [...staticRoutes, ...sectionRoutes, ...articleRoutes];

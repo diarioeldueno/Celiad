@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InstitutionalHeader } from "@/components/institutional-header";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Política de privacidad",
   description:
     "Qué datos recibe Celiad, para qué los usa y cómo podés solicitar su corrección o eliminación.",
-};
+  path: "/privacidad",
+});
 
 export default function PrivacyPage() {
   return (

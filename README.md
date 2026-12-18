@@ -18,6 +18,9 @@ Las noticias y los suscriptores se guardan en **Supabase** cuando están configu
 - Chequeo de impacto editorial en tiempo real mientras se carga la nota.
 - “Último momento” se muestra durante 24 horas desde la publicación y después deja de aparecer automáticamente.
 - Administración de suscriptores en `/admin/suscriptores`, envío del newsletter una vez por día, historial y exportación CSV.
+- SEO técnico para Google News y Discover: canonical, Open Graph/Twitter con imagen 1200×630, JSON-LD (`NewsMediaOrganization`, `WebSite`, `NewsArticle`), `robots.txt` con vista previa grande, sitemap general y `news-sitemap.xml` con las notas de las últimas 48 horas.
+- Feed `/rss-x.xml` para automatizar publicaciones en X con las notas públicas de las últimas 24 horas mejor puntuadas.
+- Páginas institucionales de transparencia: `/quienes-somos`, `/contacto`, `/privacidad`, `/equipo` y `/publicidad`.
 
 ## Requisitos
 
@@ -59,6 +62,7 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_SOCIAL_YOUTUBE` | Canal de YouTube. |
 | `RESEND_API_KEY` | Clave de [Resend](https://resend.com) para enviar correos reales. |
 | `NEWSLETTER_FROM_EMAIL` | Remitente verificado en Resend, por ejemplo `Celiad <newsletter@celiad.com.ar>`. |
+| `X_MAX_POSTS_PER_DAY` | Tope de notas incluidas en `/rss-x.xml`. Por defecto: `12`. |
 
 Reiniciá el servidor después de cambiar variables.
 
@@ -173,6 +177,14 @@ Devuelve un puntaje de 0 a 100, un nivel (alto, medio o bajo) y sugerencias conc
 - Las columnas de opinión no aparecen en las listas de noticias ni en las secciones; se muestran en `/opinion`, en la portada y en el buscador.
 - “Informes especiales” es una sección normal, pensada para efemérides, archivo y retrospectivas.
 - En modo local, los datos viven en `data/news.json`, `data/subscribers.json` y `data/newsletter-campaigns.json`.
+
+## Feeds, SEO y puntaje de importancia
+
+- La IA asigna a cada nota un `importanceScore` entero del 1 al 10 dentro del JSON de redacción; si falta o es inválido se usa `5`. En `/admin`, el panel de impacto local sigue siendo una herramienta aparte.
+- `/rss-x.xml` publica notas públicas de las últimas 24 horas con `importanceScore >= 7`, ordenadas por puntaje y fecha, con un tope configurable mediante `X_MAX_POSTS_PER_DAY` (12 por defecto). Cada ítem usa el mismo texto y URL que el botón “Compartir en X” de la nota.
+- `/news-sitemap.xml` incluye las notas públicas de las últimas 48 horas en formato Google News; `/sitemap.xml` suma portada, secciones, institucionales, newsletters y notas con sus imágenes.
+- La metadata y el JSON-LD se centralizan en `src/lib/seo.ts` y las fechas se publican en horario argentino con desfasaje `-03:00`.
+- Con `cacheComponents: true` de Next 16, las rutas dinámicas usan `await connection()` en lugar de `export const dynamic = "force-dynamic"`.
 
 ## Newsletter
 

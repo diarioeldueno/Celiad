@@ -42,9 +42,23 @@ export function getSiteUrl() {
     }
   }
 
-  return "http://localhost:3000";
+  return "https://celiad.vercel.app";
 }
 
 export function absoluteUrl(pathname = "/") {
   return new URL(pathname, `${getSiteUrl()}/`).toString();
+}
+
+/**
+ * Convierte rutas locales en URLs absolutas y deja intactas las URL http(s).
+ * Se usa para imágenes de Open Graph, JSON-LD y sitemaps.
+ */
+export function toAbsoluteUrl(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("//")) return `https:${trimmed}`;
+
+  return absoluteUrl(trimmed.startsWith("/") ? trimmed : `/${trimmed}`);
 }

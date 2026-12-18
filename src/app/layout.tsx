@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import type { ReactNode } from "react";
+import {
+  DEFAULT_OG_IMAGE_ALT,
+  DEFAULT_OG_IMAGE_HEIGHT,
+  DEFAULT_OG_IMAGE_PATH,
+  DEFAULT_OG_IMAGE_WIDTH,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+} from "@/lib/seo";
 import { getSiteUrl } from "@/lib/site-url";
-import { SOCIAL_LINKS } from "@/lib/site-config";
 import "./globals.css";
 
 const inter = Inter({
@@ -18,82 +25,72 @@ const playfair = Playfair_Display({
 });
 
 const siteUrl = getSiteUrl();
-const siteDescription =
-  "Noticias de política, economía, internacional, deportes, sociedad, cultura, educación, salud, tecnología, ciencia e informes especiales. Opinión y periodismo independiente desde Buenos Aires.";
+const homeTitle = "CELIAD | Noticias de Argentina y el mundo";
 const googleVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "CELIAD | Noticias de Argentina y el mundo",
+    default: homeTitle,
     template: "%s | CELIAD",
   },
-  description: siteDescription,
-  applicationName: "CELIAD",
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  authors: [{ name: SITE_NAME, url: siteUrl }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: "news",
   icons: {
     icon: [
-      // icon.png se genera desde logo-celiad.png y conserva el fondo
-      // transparente para que se vea limpio en la pestaña del navegador.
-      { url: "/icon.png", type: "image/png", sizes: "512x512" },
-      {
-        url: "/logo-celiad.png",
-        type: "image/png",
-        sizes: "1024x1024",
-      },
+      { url: "/favicon.ico", type: "image/x-icon", sizes: "48x48" },
+      { url: "/icon-96.png", type: "image/png", sizes: "96x96" },
+      { url: "/icon.png", type: "image/png", sizes: "192x192" },
     ],
-    shortcut: "/icon.png",
-    apple: [{ url: "/icon.png", type: "image/png", sizes: "512x512" }],
+    shortcut: "/favicon.ico",
+    apple: [
+      { url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" },
+    ],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    "max-image-preview": "large",
+    "max-snippet": -1,
+    "max-video-preview": -1,
   },
   openGraph: {
     type: "website",
     locale: "es_AR",
-    siteName: "CELIAD",
-    title: "CELIAD | Noticias de Argentina y el mundo",
-    description: siteDescription,
+    siteName: SITE_NAME,
+    title: homeTitle,
+    description: SITE_DESCRIPTION,
     images: [
       {
-        url: "/logo-celiad.png",
-        width: 1024,
-        height: 1024,
-        alt: "CELIAD, periodismo independiente desde Buenos Aires",
+        url: DEFAULT_OG_IMAGE_PATH,
+        width: DEFAULT_OG_IMAGE_WIDTH,
+        height: DEFAULT_OG_IMAGE_HEIGHT,
+        alt: DEFAULT_OG_IMAGE_ALT,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "CELIAD | Noticias de Argentina y el mundo",
-    description: siteDescription,
-    images: ["/logo-celiad.png"],
+    title: homeTitle,
+    description: SITE_DESCRIPTION,
+    images: [
+      {
+        url: DEFAULT_OG_IMAGE_PATH,
+        width: DEFAULT_OG_IMAGE_WIDTH,
+        height: DEFAULT_OG_IMAGE_HEIGHT,
+        alt: DEFAULT_OG_IMAGE_ALT,
+      },
+    ],
   },
   // Pegá el código de Google Search Console en GOOGLE_SITE_VERIFICATION
   // (.env.local o variables de entorno de Vercel) y este bloque lo publica.
   ...(googleVerification
     ? { verification: { google: googleVerification } }
     : {}),
-};
-
-const organizationJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "NewsMediaOrganization",
-  "@id": `${siteUrl}/#organization`,
-  name: "CELIAD",
-  alternateName: "Celiad",
-  url: siteUrl,
-  description: siteDescription,
-  logo: {
-    "@type": "ImageObject",
-    "@id": `${siteUrl}/#logo`,
-    url: `${siteUrl}/logo-celiad.png`,
-    contentUrl: `${siteUrl}/logo-celiad.png`,
-    width: 1024,
-    height: 1024,
-    caption: "CELIAD",
-  },
-  image: `${siteUrl}/logo-celiad.png`,
-  sameAs: [SOCIAL_LINKS.x, SOCIAL_LINKS.instagram],
-  publishingPrinciples: `${siteUrl}/quienes-somos`,
-  ethicsPolicy: `${siteUrl}/quienes-somos`,
-  masthead: `${siteUrl}/equipo`,
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -104,15 +101,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${inter.variable} ${playfair.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-paper text-ink">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(organizationJsonLd).replace(
-              /</g,
-              "\\u003c",
-            ),
-          }}
-        />
         {children}
       </body>
     </html>

@@ -21,6 +21,7 @@ export type NewsArticle = {
   opinion: boolean;
   showOnHome: boolean;
   showInSection: boolean;
+  importanceScore: number;
   createdAt: string;
   updatedAt: string;
 };
@@ -43,6 +44,7 @@ export type NewsInput = {
   opinion: boolean;
   showOnHome?: boolean;
   showInSection?: boolean;
+  importanceScore?: number;
 };
 
 export type NewsFormValues = {

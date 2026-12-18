@@ -5,6 +5,7 @@
  * se siguen leyendo sin migración.
  */
 
+import { parseImportanceScore } from "./importance";
 import { sanitizeSources } from "./news-sources";
 import type { NewsSource } from "./news-types";
 
@@ -76,6 +77,7 @@ export type NewsBodyMeta = {
   showOnHome?: boolean;
   showInSection?: boolean;
   sectionFeatured?: boolean;
+  importanceScore?: number;
   updatedAt?: string;
 };
 
@@ -305,6 +307,7 @@ function parseDocument(value: unknown): NewsBodyDocument | null {
       typeof candidate.sectionFeatured === "boolean"
         ? candidate.sectionFeatured
         : undefined,
+    importanceScore: parseImportanceScore(candidate.importanceScore),
     updatedAt: asString(candidate.updatedAt) || undefined,
     blocks,
   };
@@ -350,6 +353,7 @@ export function serializeNewsBody(document: NewsBodyDocument) {
     showOnHome: document.showOnHome,
     showInSection: document.showInSection,
     sectionFeatured: document.sectionFeatured,
+    importanceScore: document.importanceScore,
     updatedAt: document.updatedAt,
     blocks: document.blocks,
   });

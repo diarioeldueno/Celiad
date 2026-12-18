@@ -3,20 +3,27 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { JsonLd } from "@/components/json-ld";
 import { NewsBody } from "@/components/news-body";
 import { NewsCard } from "@/components/news-card";
 import { NewsImage } from "@/components/news-image";
 import { NewsletterForm } from "@/components/newsletter-form";
+import { ReadingProgress } from "@/components/reading-progress";
 import { ShareBar } from "@/components/share-bar";
 import { getCategoryHref } from "@/lib/categories";
 import {
   formatArticleDate,
   getInitials,
   getReadingMinutes,
+  toArgentinaIso,
 } from "@/lib/format";
 import { getPublicNews, isBreakingActive } from "@/lib/news";
 import { isRealNewsImage } from "@/lib/news-image";
 import type { NewsArticle } from "@/lib/news-types";
+import {
+  buildArticleMetadata,
+  buildNewsArticleJsonLd,
+} from "@/lib/seo";
 import { absoluteUrl } from "@/lib/site-url";
 
 type ArticlePageProps = {
@@ -41,47 +48,7 @@ export async function generateMetadata({
     };
   }
 
-  const description = article.excerpt?.trim() || article.title;
-  const image = article.image?.trim() ?? "";
-  const hasRealImage = isRealNewsImage(image);
-  const canonical = `/noticias/${article.slug}`;
-
-  return {
-    title: article.title,
-    description,
-    alternates: {
-      canonical,
-    },
-    openGraph: {
-      type: "article",
-      locale: "es_AR",
-      url: canonical,
-      siteName: "CELIAD",
-      title: article.title,
-      description,
-      publishedTime: article.publishedAt,
-      modifiedTime: article.updatedAt,
-      authors: [article.author],
-      section: article.category,
-      tags: [article.category],
-      ...(hasRealImage
-        ? {
-            images: [
-              {
-                url: image,
-                alt: article.title,
-              },
-            ],
-          }
-        : {}),
-    },
-    twitter: {
-      card: hasRealImage ? "summary_large_image" : "summary",
-      title: article.title,
-      description,
-      ...(hasRealImage ? { images: [image] } : {}),
-    },
-  };
+  return buildArticleMetadata(article);
 }
 
 function ArticleSkeleton() {
@@ -133,9 +100,7 @@ async function ArticleContent({ params }: ArticlePageProps) {
     (item) => item.opinion === article.opinion,
   );
   const related = buildRelated(relatedPool, article);
-  const relatedTitle = article.opinion
-    ? "Otras columnas"
-    : "Notas relacionadas";
+  const relatedTitle = "Noticias relacionadas";
   const relatedHref = article.opinion ? "/opinion" : "/noticias";
   const relatedLinkLabel = article.opinion ? "Ver todas las columnas" : "Ver todas";
 
@@ -167,11 +132,15 @@ async function ArticleContent({ params }: ArticlePageProps) {
       </div>
 
       <article className="mx-auto w-full max-w-3xl px-4 pt-7 sm:px-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={sectionHref}
-            className="bg-brand px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white transition-colors hover:bg-brand-dark"
-          >
+        <JsonLd data={buildNewsArticleJsonLd(article)} />
+        <ReadingProgress />
+
+        <header>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={sectionHref}
+              className="bg-brand px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white transition-colors hover:bg-brand-dark"
+            >
             {sectionLabel}
           </Link>
           {article.opinion && (
@@ -227,7 +196,7 @@ async function ArticleContent({ params }: ArticlePageProps) {
           </span>
           <span className="font-semibold text-ink">{article.author}</span>
           <span aria-hidden="true" className="h-1 w-1 rounded-full bg-zinc-300" />
-          <time dateTime={article.publishedAt}>
+          <time dateTime={toArgentinaIso(article.publishedAt)}>
             {formatArticleDate(article.publishedAt)}
           </time>
           <span aria-hidden="true" className="hidden h-1 w-1 rounded-full bg-zinc-300 sm:block" />
@@ -240,12 +209,13 @@ async function ArticleContent({ params }: ArticlePageProps) {
             title={article.title}
           />
         </div>
+        </header>
 
         <figure className="mt-6">
           <div className="relative aspect-[16/9] overflow-hidden bg-zinc-200">
             <NewsImage
               src={article.image}
-              alt={article.title}
+              alt={`Imagen de la nota: ${article.title}`}
               preload
               sizes="(min-width: 1024px) 768px, 100vw"
               className="object-cover"
@@ -261,11 +231,11 @@ async function ArticleContent({ params }: ArticlePageProps) {
           )}
         </figure>
 
-        <div className="mt-8">
+        <div className="mt-8" data-article-body>
           <NewsBody body={article.body} />
         </div>
 
-        <div className="mt-10 border-t-2 border-ink pt-5">
+        <footer className="mt-10 border-t-2 border-ink pt-5">
           <div className="flex items-start gap-4">
             <span
               aria-hidden="true"
@@ -282,33 +252,38 @@ async function ArticleContent({ params }: ArticlePageProps) {
               </p>
               <p className="mt-1 text-sm leading-relaxed text-zinc-600">
                 {article.opinion
-                  ? `Esta columna forma parte de la sección de Opinión de Celiad. Se actualizó por última vez el ${formatArticleDate(article.updatedAt)}.`
-                  : `Redacción Celiad. Esta nota se actualizó por última vez el ${formatArticleDate(article.updatedAt)}.`}
+                  ? "Esta columna forma parte de la sección de Opinión de Celiad. "
+                  : "Redacción Celiad. "}
+                Se actualizó por última vez el{" "}
+                <time dateTime={toArgentinaIso(article.updatedAt)}>
+                  {formatArticleDate(article.updatedAt)}
+                </time>
+                .
               </p>
             </div>
           </div>
-        </div>
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-rule pt-5">
-          <Link
-            href={sectionHref}
-            className="group inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-ink transition-colors hover:text-brand"
-          >
-            <span
-              aria-hidden="true"
-              className="transition-transform group-hover:-translate-x-0.5"
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-rule pt-5">
+            <Link
+              href={sectionHref}
+              className="group inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-ink transition-colors hover:text-brand"
             >
-              ←
-            </span>
-            {article.opinion ? "Más de Opinión" : `Más de ${article.category}`}
-          </Link>
-          <Link
-            href="/noticias"
-            className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500 transition-colors hover:text-brand"
-          >
-            Todas las noticias
-          </Link>
-        </div>
+              <span
+                aria-hidden="true"
+                className="transition-transform group-hover:-translate-x-0.5"
+              >
+                ←
+              </span>
+              {article.opinion ? "Más de Opinión" : `Más de ${article.category}`}
+            </Link>
+            <Link
+              href="/noticias"
+              className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500 transition-colors hover:text-brand"
+            >
+              Todas las noticias
+            </Link>
+          </div>
+        </footer>
 
         <aside className="mt-10 border border-rule bg-sand/70 p-5 sm:p-6">
           <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-brand">

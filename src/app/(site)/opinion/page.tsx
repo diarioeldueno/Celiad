@@ -3,15 +3,22 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { NewsImage } from "@/components/news-image";
-import { formatShortDate, getInitials, getReadingTime } from "@/lib/format";
+import {
+  formatShortDate,
+  getInitials,
+  getReadingTime,
+  toArgentinaIso,
+} from "@/lib/format";
 import { getOpinionNews } from "@/lib/news";
 import type { NewsArticle } from "@/lib/news-types";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Opinión",
   description:
     "Columnas, análisis y firmas de la casa. La mirada de los columnistas de Celiad sobre la política, la economía y la sociedad.",
-};
+  path: "/opinion",
+});
 
 function OpinionSkeleton() {
   return (
@@ -127,8 +134,8 @@ async function OpinionList() {
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-rule pt-4">
                 <AuthorLine article={lead} />
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
-                  <time dateTime={lead.publishedAt}>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+                  <time dateTime={toArgentinaIso(lead.publishedAt)}>
                     {formatShortDate(lead.publishedAt)}
                   </time>
                   <span aria-hidden="true"> · </span>
@@ -144,7 +151,7 @@ async function OpinionList() {
               >
                 <NewsImage
                   src={lead.image}
-                  alt={lead.title}
+                  alt={`Imagen de la columna: ${lead.title}`}
                   preload
                   sizes="(min-width: 1024px) 480px, 100vw"
                   className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
@@ -198,7 +205,7 @@ async function OpinionList() {
                       <span aria-hidden="true" className="text-zinc-300">
                         ·
                       </span>
-                      <span className="text-zinc-400">{article.category}</span>
+                      <span className="text-zinc-500">{article.category}</span>
                     </div>
                     <h3 className="mt-2 font-serif text-2xl font-bold leading-[1.15] tracking-[-0.01em]">
                       <Link

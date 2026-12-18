@@ -60,7 +60,10 @@ export function NewsImage({
   const failed = failedSrc === resolved;
   const isRemote = /^(https?:)?\/\//i.test(resolved);
   const imageAlt = alt?.trim() || "Imagen de la noticia";
-  const imageClass = `absolute inset-0 h-full w-full object-cover ${className}`;
+  const mergedClass = className.includes("object-cover")
+    ? className
+    : `object-cover ${className}`.trim();
+  const imageClass = `absolute inset-0 h-full w-full ${mergedClass}`;
 
   // Una nota sin imagen real no cae en una foto genérica de relleno: muestra
   // un estado editorial explícito.
@@ -92,7 +95,7 @@ export function NewsImage({
       fill
       preload={preload}
       sizes={sizes}
-      className={className}
+      className={mergedClass}
       onError={() => setFailedSrc(resolved)}
     />
   );

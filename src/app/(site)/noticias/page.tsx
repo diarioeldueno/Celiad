@@ -5,12 +5,14 @@ import { Suspense } from "react";
 import { NewsCard } from "@/components/news-card";
 import { CATEGORIES, getCategoryHref } from "@/lib/categories";
 import { getPublicNewsArticles } from "@/lib/news";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Todas las noticias",
   description:
     "La cobertura completa de Celiad: política, economía, internacional, deportes, sociedad, cultura, educación, salud, tecnología, ciencia e informes especiales.",
-};
+  path: "/noticias",
+});
 
 function NewsIndexSkeleton() {
   return (

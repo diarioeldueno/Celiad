@@ -10,6 +10,32 @@ function isValidDate(date: Date) {
   return !Number.isNaN(date.getTime());
 }
 
+const AR_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+function padTwo(value: number) {
+  return String(value).padStart(2, "0");
+}
+
+/**
+ * Fecha ISO 8601 en horario de Argentina (UTC-3) con el desfasaje explícito:
+ * `2026-12-01T14:10:00-03:00`. La usan JSON-LD, Open Graph, `<time>` y los
+ * feeds para no depender de la zona horaria del servidor.
+ */
+export function toArgentinaIso(value: string | Date) {
+  const date = toDate(value);
+  if (!isValidDate(date)) return "";
+
+  const shifted = new Date(date.getTime() - AR_UTC_OFFSET_MS);
+  const year = String(shifted.getUTCFullYear()).padStart(4, "0");
+  const month = padTwo(shifted.getUTCMonth() + 1);
+  const day = padTwo(shifted.getUTCDate());
+  const hours = padTwo(shifted.getUTCHours());
+  const minutes = padTwo(shifted.getUTCMinutes());
+  const seconds = padTwo(shifted.getUTCSeconds());
+
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}-03:00`;
+}
+
 export function formatArticleDate(value: string) {
   const date = toDate(value);
   if (!isValidDate(date)) return "Fecha a confirmar";

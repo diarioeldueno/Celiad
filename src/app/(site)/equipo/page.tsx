@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InstitutionalHeader } from "@/components/institutional-header";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Nuestro equipo",
   description:
     "Cómo se organiza la redacción de Celiad: dirección editorial, coberturas, edición, producto y comunidad.",
-};
+  path: "/equipo",
+});
 
 const AREAS = [
   {

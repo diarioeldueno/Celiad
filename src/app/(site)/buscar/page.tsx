@@ -6,13 +6,15 @@ import { NewsCard } from "@/components/news-card";
 import { CATEGORIES, getCategoryHref } from "@/lib/categories";
 import { getArticlePlainText } from "@/lib/news-content";
 import { getPublicNews } from "@/lib/news";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Buscar",
   description:
     "Buscá noticias, columnas e informes especiales en el archivo de Celiad.",
-  robots: { index: false, follow: true },
-};
+  path: "/buscar",
+  noIndex: true,
+});
 
 type SearchPageProps = {
   searchParams: Promise<{ q?: string }>;
@@ -98,7 +100,7 @@ async function SearchContent({ searchParams }: SearchPageProps) {
               defaultValue={query}
               placeholder="Buscar por tema, autor o sección…"
               autoFocus
-              className="w-full border border-rule bg-white px-4 py-3 text-sm text-ink shadow-sm placeholder:text-zinc-400 focus:border-brand focus:outline-none focus-visible:ring-1 focus-visible:ring-brand"
+              className="w-full border border-rule bg-white px-4 py-3 text-sm text-ink shadow-sm placeholder:text-zinc-500 focus:border-brand focus:outline-none focus-visible:ring-1 focus-visible:ring-brand"
             />
           </div>
           <button

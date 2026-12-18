@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InstitutionalHeader } from "@/components/institutional-header";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Quiénes somos",
   description:
-    "Celiad es un diario digital argentino de política, economía y actualidad. Conocé nuestra misión editorial y cómo trabajamos.",
-};
+    "Celiad es un diario digital argentino de política, economía y actualidad. Conocé nuestra misión editorial, cómo nos financiamos, cómo corregimos errores y cómo usamos tecnología.",
+  path: "/quienes-somos",
+});
 
 const PRINCIPLES = [
   {
@@ -23,6 +25,25 @@ const PRINCIPLES = [
     number: "03",
     title: "Independencia editorial",
     text: "La publicidad y los acuerdos comerciales se identifican con claridad y no condicionan la cobertura. Las decisiones periodísticas las toma la redacción.",
+  },
+];
+
+const TRANSPARENCY = [
+  {
+    title: "Cómo nos financiamos",
+    text: "Celiad se sostiene con publicidad identificada y acuerdos comerciales puntuales. El acceso a las noticias y al newsletter es gratuito, no tenemos aportantes partidarios ni cobramos por publicar coberturas. Los contenidos comerciales van separados de la redacción y se marcan como tales.",
+  },
+  {
+    title: "Correcciones y derecho de réplica",
+    text: "Si detectamos un error, lo corregimos y dejamos constancia de la actualización. Cualquier persona o institución mencionada puede pedir una rectificación o ejercer su derecho de réplica escribiendo a la redacción. Revisamos cada pedido y respondemos por el mismo canal.",
+  },
+  {
+    title: "Uso de tecnología e inteligencia artificial",
+    text: "Usamos herramientas de automatización e inteligencia artificial como apoyo para clasificar temas, redactar borradores y controlar calidad a partir de fuentes públicas. Antes de publicar aplicamos reglas editoriales estrictas: imagen real, fuentes verificables y un umbral de relevancia. Las notas se firman como Redacción CELIAD y la responsabilidad final es de la dirección editorial.",
+  },
+  {
+    title: "Opinión y publicidad",
+    text: "Las columnas de Opinión expresan la mirada de sus autores y no necesariamente la posición editorial del diario. La publicidad nunca se presenta como noticia: si una marca quiere responder a una cobertura, tiene el mismo derecho de réplica que cualquier lector.",
   },
 ];
 
@@ -77,6 +98,52 @@ export default function AboutPage() {
             </article>
           ))}
         </div>
+      </section>
+
+      <section aria-labelledby="transparencia-editorial" className="mt-12">
+        <div className="border-b border-rule pb-3">
+          <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-brand">
+            Compromiso con los lectores
+          </p>
+          <h2
+            id="transparencia-editorial"
+            className="mt-1 font-serif text-2xl font-bold tracking-tight"
+          >
+            Transparencia editorial
+          </h2>
+        </div>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          {TRANSPARENCY.map((item) => (
+            <article
+              key={item.title}
+              className="border border-rule bg-white p-5 shadow-[0_1px_2px_rgba(26,26,26,0.04)]"
+            >
+              <h3 className="font-serif text-xl font-bold leading-tight text-ink">
+                {item.title}
+              </h3>
+              <p className="mt-2.5 text-sm leading-relaxed text-zinc-600">
+                {item.text}
+              </p>
+            </article>
+          ))}
+        </div>
+        <p className="mt-5 text-sm leading-relaxed text-zinc-600">
+          ¿Querés conocer las áreas que sostienen el diario? Mirá{" "}
+          <Link
+            href="/equipo"
+            className="font-semibold text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand"
+          >
+            nuestro equipo
+          </Link>{" "}
+          o consultá cómo trabajamos con{" "}
+          <Link
+            href="/publicidad"
+            className="font-semibold text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand"
+          >
+            publicidad
+          </Link>
+          .
+        </p>
       </section>
 
       <section className="mt-12 border border-rule bg-sand/70 p-6">

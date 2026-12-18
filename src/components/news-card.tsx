@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { NewsImage } from "@/components/news-image";
 import { getCategoryHref } from "@/lib/categories";
-import { formatShortDate } from "@/lib/format";
+import {
+  formatShortDate,
+  getReadingMinutes,
+  toArgentinaIso,
+} from "@/lib/format";
 import { isBreakingActive } from "@/lib/news";
 import type { NewsArticle } from "@/lib/news-types";
 
@@ -29,7 +33,7 @@ export function NewsCard({
       >
         <NewsImage
           src={article.image}
-          alt={article.title}
+          alt={`Imagen de la nota: ${article.title}`}
           sizes={imageSizes}
           className="object-cover transition-transform duration-700 group-hover:scale-[1.04]"
         />
@@ -60,11 +64,13 @@ export function NewsCard({
         )}
 
         <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-4 text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-          <time dateTime={article.publishedAt}>
+          <time dateTime={toArgentinaIso(article.publishedAt)}>
             {formatShortDate(article.publishedAt)}
           </time>
           <span aria-hidden="true">·</span>
           <span>Por {article.author}</span>
+          <span aria-hidden="true">·</span>
+          <span>{getReadingMinutes(article.body)} min</span>
           <span aria-hidden="true" className="hidden sm:inline">
             ·
           </span>

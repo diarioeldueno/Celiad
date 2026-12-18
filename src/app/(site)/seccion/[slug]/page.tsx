@@ -11,8 +11,9 @@ import {
   getCategoryBySlug,
   getCategoryHref,
 } from "@/lib/categories";
-import { formatArticleDate, getReadingTime } from "@/lib/format";
+import { formatArticleDate, getReadingTime, toArgentinaIso } from "@/lib/format";
 import { getSectionNews, isBreakingActive } from "@/lib/news";
+import { buildPageMetadata } from "@/lib/seo";
 
 type SectionPageProps = {
   params: Promise<{ slug: string }>;
@@ -25,13 +26,20 @@ export async function generateMetadata({
   const category = getCategoryBySlug(slug);
 
   if (!category) {
-    return { title: "Sección no encontrada" };
+    return buildPageMetadata({
+      title: "Sección no encontrada",
+      description: "La sección que buscás no existe o fue movida.",
+      path: `/seccion/${slug}`,
+      noIndex: true,
+      noFollow: true,
+    });
   }
 
-  return {
+  return buildPageMetadata({
     title: category.name,
     description: category.description,
-  };
+    path: `/seccion/${category.slug}`,
+  });
 }
 
 function SectionSkeleton() {
@@ -122,7 +130,7 @@ async function SectionContent({ params }: SectionPageProps) {
                     >
                       <NewsImage
                         src={main.image}
-                        alt={main.title}
+                        alt={`Imagen de la nota: ${main.title}`}
                         preload
                         sizes="(min-width: 1024px) 460px, (min-width: 768px) 45vw, 100vw"
                         className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
@@ -172,7 +180,7 @@ async function SectionContent({ params }: SectionPageProps) {
                         aria-hidden="true"
                         className="h-1 w-1 rounded-full bg-zinc-300"
                       />
-                      <time dateTime={main.publishedAt}>
+                      <time dateTime={toArgentinaIso(main.publishedAt)}>
                         {formatArticleDate(main.publishedAt)}
                       </time>
                       <span
@@ -256,7 +264,7 @@ async function SectionContent({ params }: SectionPageProps) {
                     {item.name}
                     <span
                       aria-hidden="true"
-                      className="text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
+                      className="text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
                     >
                       →
                     </span>

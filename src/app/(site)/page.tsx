@@ -1,6 +1,8 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { JsonLd } from "@/components/json-ld";
 import { NewsCard } from "@/components/news-card";
 import { NewsImage } from "@/components/news-image";
 import { QuienJuegaHoy } from "@/components/quien-juega-hoy";
@@ -11,8 +13,12 @@ import {
   formatTime,
   getInitials,
   getReadingTime,
+  toArgentinaIso,
 } from "@/lib/format";
 import { getHomeNews, getOpinionNews, isBreakingActive } from "@/lib/news";
+import { buildHomeMetadata, buildSiteJsonLd } from "@/lib/seo";
+
+export const metadata: Metadata = buildHomeMetadata();
 
 function LiveDot() {
   return (
@@ -130,7 +136,7 @@ async function HomeContent() {
                 aria-hidden="true"
                 className="h-1 w-1 rounded-full bg-zinc-300"
               />
-              <time dateTime={featured.publishedAt}>
+              <time dateTime={toArgentinaIso(featured.publishedAt)}>
                 {formatArticleDate(featured.publishedAt)}
               </time>
               <span
@@ -149,7 +155,7 @@ async function HomeContent() {
               >
                 <NewsImage
                   src={featured.image}
-                  alt={featured.title}
+                  alt={`Imagen de la nota principal: ${featured.title}`}
                   preload
                   sizes="(min-width: 1280px) 820px, (min-width: 1024px) 66vw, 100vw"
                   className="object-cover transition-transform duration-700 group-hover:scale-[1.02]"
@@ -202,7 +208,7 @@ async function HomeContent() {
                         className="group flex gap-3.5 px-5 py-3.5 transition-colors hover:bg-paper"
                       >
                         <time
-                          dateTime={story.publishedAt}
+                          dateTime={toArgentinaIso(story.publishedAt)}
                           className="w-9 shrink-0 pt-0.5 text-[11px] font-bold tabular-nums tracking-wide text-brand"
                         >
                           {formatTime(story.publishedAt)}
@@ -432,8 +438,8 @@ async function OpinionSection() {
                   </div>
                 </div>
                 <time
-                  dateTime={article.publishedAt}
-                  className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400"
+                  dateTime={toArgentinaIso(article.publishedAt)}
+                  className="mt-4 block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500"
                 >
                   {formatShortDate(article.publishedAt)}
                 </time>
@@ -458,6 +464,7 @@ async function OpinionSection() {
 export default function Home() {
   return (
     <>
+      <JsonLd data={buildSiteJsonLd()} />
       <Suspense fallback={<HomeSkeleton />}>
         <HomeContent />
       </Suspense>

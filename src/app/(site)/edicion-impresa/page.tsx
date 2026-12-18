@@ -11,15 +11,18 @@ import {
   formatLongDate,
   formatShortDate,
   getReadingMinutes,
+  toArgentinaIso,
 } from "@/lib/format";
 import { getArticleParagraphs } from "@/lib/news-content";
 import { getPublicNewsArticles, isBreakingActive } from "@/lib/news";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Edición impresa",
   description:
     "La portada de Celiad en formato de diario de papel, lista para leer o imprimir.",
-};
+  path: "/edicion-impresa",
+});
 
 const EDITION_BASE = new Date("2024-01-01T00:00:00-03:00");
 const COVER_PRICE = "$ 1.500";
@@ -128,7 +131,7 @@ async function PrintEditionContent() {
           Volver a la portada
         </Link>
         <div className="flex items-center gap-3">
-          <span className="hidden text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400 sm:inline">
+          <span className="hidden text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500 sm:inline">
             Tapa generada con las noticias públicas más recientes
           </span>
           <PrintButton />
@@ -140,7 +143,7 @@ async function PrintEditionContent() {
           <span>
             Año {year} · Edición N.º {editionNumber}
           </span>
-          <time dateTime={now.toISOString()} className="order-last w-full text-center sm:order-none sm:w-auto">
+          <time dateTime={toArgentinaIso(now)} className="order-last w-full text-center sm:order-none sm:w-auto">
             {formatLongDate(now)}
           </time>
           <span>Precio de tapa {COVER_PRICE}</span>
@@ -182,7 +185,7 @@ async function PrintEditionContent() {
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-zinc-500">
             <span className="text-ink">Por {main.author}</span>
             <span aria-hidden="true">·</span>
-            <time dateTime={main.publishedAt}>
+            <time dateTime={toArgentinaIso(main.publishedAt)}>
               {formatArticleDate(main.publishedAt)}
             </time>
             <span aria-hidden="true">·</span>
@@ -213,7 +216,7 @@ async function PrintEditionContent() {
             )}
           </div>
 
-          <p className="mt-5 text-right text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+          <p className="mt-5 text-right text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">
             <ArticleLink slug={main.slug}>La nota completa, en celiad.com.ar →</ArticleLink>
           </p>
         </article>
@@ -226,7 +229,7 @@ async function PrintEditionContent() {
             >
               <NewsImage
                 src={main.image}
-                alt={main.title}
+                alt={`Imagen de la nota: ${main.title}`}
                 preload
                 sizes="(min-width: 1024px) 420px, 100vw"
                 className="object-cover"
@@ -251,7 +254,7 @@ async function PrintEditionContent() {
               <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-zinc-600">
                 {secondary.excerpt}
               </p>
-              <p className="mt-2 text-[9px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
+              <p className="mt-2 text-[9px] font-semibold uppercase tracking-[0.1em] text-zinc-500">
                 Por {secondary.author} · {formatShortDate(secondary.publishedAt)}
               </p>
             </article>
@@ -266,7 +269,7 @@ async function PrintEditionContent() {
                 >
                   Sumario
                 </h2>
-                <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+                <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">
                   En esta edición
                 </span>
               </div>
@@ -280,7 +283,7 @@ async function PrintEditionContent() {
                       <h3 className="font-serif text-base font-bold leading-snug text-ink">
                         <ArticleLink slug={article.slug}>{article.title}</ArticleLink>
                       </h3>
-                      <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
+                      <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-zinc-500">
                         {article.category}
                       </p>
                     </div>
@@ -301,7 +304,7 @@ async function PrintEditionContent() {
             >
               Otras notas de la edición
             </h2>
-            <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+            <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">
               {bottom.length} {bottom.length === 1 ? "nota" : "notas"}
             </span>
           </div>
@@ -325,7 +328,7 @@ async function PrintEditionContent() {
                 <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-zinc-600">
                   {article.excerpt}
                 </p>
-                <p className="mt-3 text-[9px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
+                <p className="mt-3 text-[9px] font-semibold uppercase tracking-[0.1em] text-zinc-500">
                   Por {article.author} · {formatShortDate(article.publishedAt)}
                 </p>
               </article>
@@ -340,7 +343,7 @@ async function PrintEditionContent() {
         <span>Precio de tapa {COVER_PRICE}</span>
       </footer>
 
-      <p className="print-hidden mt-5 text-center text-[11px] leading-relaxed text-zinc-400">
+      <p className="print-hidden mt-5 text-center text-[11px] leading-relaxed text-zinc-500">
         Esta portada se arma automáticamente con las notas visibles más
         recientes. Usá “Imprimir edición” para guardarla en PDF o llevarla al
         papel.

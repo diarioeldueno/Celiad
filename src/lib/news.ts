@@ -7,6 +7,7 @@ import {
   type NewsBlock,
 } from "./news-content";
 import { sanitizeSources } from "./news-sources";
+import { parseImportanceScore } from "./importance";
 import { isRealNewsImage, REAL_IMAGE_REQUIRED_MESSAGE } from "./news-image";
 import type { NewsArticle, NewsInput } from "./news-types";
 import { readDataFile, writeDataFile } from "./data-store";
@@ -96,6 +97,7 @@ function rowToArticle(row: NoticiaRow): NewsArticle {
     opinion: Boolean(parsed.document.opinion),
     showOnHome: parsed.document.showOnHome !== false,
     showInSection: parsed.document.showInSection !== false,
+    importanceScore: parseImportanceScore(parsed.document.importanceScore),
     createdAt: publishedAt,
     updatedAt: parsed.document.updatedAt || publishedAt,
   };
@@ -109,16 +111,25 @@ async function readLocalNews() {
     const parsed: unknown = JSON.parse(raw);
     const news = Array.isArray(parsed) ? (parsed as NewsArticle[]) : [];
 
-    return news.map((article) => ({
-      ...article,
-      volanta: typeof article.volanta === "string" ? article.volanta : "",
-      sources: sanitizeSources(article.sources),
-      sectionFeatured: Boolean(article.sectionFeatured),
-      opinion: Boolean(article.opinion),
-      // Las notas creadas antes de existir estos campos se consideran visibles.
-      showOnHome: article.showOnHome !== false,
-      showInSection: article.showInSection !== false,
-    }));
+    return news.map((article) => {
+      const parsed = parseNewsBody(
+        typeof article.body === "string" ? article.body : "",
+      );
+
+      return {
+        ...article,
+        volanta: typeof article.volanta === "string" ? article.volanta : "",
+        sources: sanitizeSources(article.sources),
+        sectionFeatured: Boolean(article.sectionFeatured),
+        opinion: Boolean(article.opinion),
+        // Las notas creadas antes de existir estos campos se consideran visibles.
+        showOnHome: article.showOnHome !== false,
+        showInSection: article.showInSection !== false,
+        importanceScore: parseImportanceScore(
+          article.importanceScore ?? parsed.document.importanceScore,
+        ),
+      };
+    });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return [];
@@ -166,6 +177,7 @@ function toSupabaseRow(
     showOnHome: input.showOnHome !== false,
     showInSection: input.showInSection !== false,
     sectionFeatured: input.opinion ? false : input.sectionFeatured,
+    importanceScore: parseImportanceScore(input.importanceScore),
     updatedAt: options.updatedAt,
     blocks: doc.blocks,
   });
@@ -504,6 +516,7 @@ export async function createNews(input: NewsInput) {
         showOnHome: input.showOnHome !== false,
         showInSection: input.showInSection !== false,
         sectionFeatured: input.opinion ? false : input.sectionFeatured,
+        importanceScore: parseImportanceScore(input.importanceScore),
         updatedAt: now,
         blocks: parseNewsBody(input.body).document.blocks,
       }),
@@ -515,6 +528,7 @@ export async function createNews(input: NewsInput) {
       opinion: input.opinion,
       showOnHome: input.showOnHome !== false,
       showInSection: input.showInSection !== false,
+      importanceScore: parseImportanceScore(input.importanceScore),
       createdAt: now,
       updatedAt: now,
     };
@@ -551,6 +565,9 @@ export async function updateNews(id: string, input: NewsInput) {
     if (!existing) return null;
 
     const doc = parseNewsBody(input.body).document;
+    const importanceScore = parseImportanceScore(
+      input.importanceScore ?? existing.importanceScore ?? doc.importanceScore,
+    );
     const body = serializeNewsBody({
       ...doc,
       v: 1,
@@ -562,6 +579,7 @@ export async function updateNews(id: string, input: NewsInput) {
       showOnHome: input.showOnHome !== false,
       showInSection: input.showInSection !== false,
       sectionFeatured: input.opinion ? false : input.sectionFeatured,
+      importanceScore,
       updatedAt: now,
     });
 
@@ -603,6 +621,9 @@ export async function updateNews(id: string, input: NewsInput) {
     if (!article) return null;
 
     const doc = parseNewsBody(input.body).document;
+    const importanceScore = parseImportanceScore(
+      input.importanceScore ?? article.importanceScore ?? doc.importanceScore,
+    );
     const body = serializeNewsBody({
       ...doc,
       v: 1,
@@ -614,6 +635,7 @@ export async function updateNews(id: string, input: NewsInput) {
       showOnHome: input.showOnHome !== false,
       showInSection: input.showInSection !== false,
       sectionFeatured: input.opinion ? false : input.sectionFeatured,
+      importanceScore,
       updatedAt: now,
     });
 
@@ -640,6 +662,7 @@ export async function updateNews(id: string, input: NewsInput) {
     article.opinion = input.opinion;
     article.showOnHome = input.showOnHome !== false;
     article.showInSection = input.showInSection !== false;
+    article.importanceScore = importanceScore;
     article.updatedAt = now;
 
     return article;

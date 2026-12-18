@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactForm } from "@/components/contact-form";
 import { InstitutionalHeader } from "@/components/institutional-header";
+import { buildPageMetadata } from "@/lib/seo";
 import { SOCIAL_LINKS } from "@/lib/site-config";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Contacto",
   description:
     "Escribinos a la redacción de Celiad: consultas, correcciones, sugerencias, publicidad o postulaciones.",
-};
+  path: "/contacto",
+});
 
 const REASONS = [
   {
@@ -97,7 +99,7 @@ export default function ContactPage() {
                   X ↗
                 </a>
               </li>
-              <li className="text-zinc-400">YouTube · Próximamente</li>
+              <li className="text-zinc-500">YouTube · Próximamente</li>
             </ul>
           </section>
 

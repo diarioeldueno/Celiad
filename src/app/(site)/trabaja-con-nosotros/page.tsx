@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InstitutionalHeader } from "@/components/institutional-header";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Trabajá con nosotros",
   description:
     "Búsquedas abiertas y postulaciones espontáneas para sumarte al equipo de Celiad.",
-};
+  path: "/trabaja-con-nosotros",
+});
 
 const PROFILES = [
   "Periodistas con experiencia en política, economía, justicia, sociedad o deportes.",

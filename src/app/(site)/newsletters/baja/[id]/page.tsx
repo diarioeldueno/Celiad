@@ -105,7 +105,7 @@ async function UnsubscribeContent({ params }: UnsubscribePageProps) {
         )}
       </div>
 
-      <p className="mt-6 text-center text-[10px] leading-relaxed text-zinc-400">
+      <p className="mt-6 text-center text-[10px] leading-relaxed text-zinc-500">
         Este enlace es personal. Si no solicitaste la baja, podés cerrar la
         página sin confirmar.
       </p>
