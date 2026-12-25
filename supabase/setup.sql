@@ -85,6 +85,61 @@ alter table public.contactos enable row level security;
 revoke all on table public.contactos from anon, authenticated;
 grant select, insert, update, delete on table public.contactos to service_role;
 
+-- ---------------------------------------------------------------------------
+-- Cola de redes (X e Instagram): estados, reintentos y contadores separados
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.social_queue (
+  id uuid primary key,
+  article_id text not null,
+  slug text not null,
+  url text not null,
+  title_hash text not null,
+  title text not null,
+  excerpt text not null default '',
+  category text not null default '',
+  image text not null default '',
+  published_at timestamptz,
+  importance_score integer not null default 0,
+  featured boolean not null default false,
+  breaking boolean not null default false,
+  opinion boolean not null default false,
+  x_status text not null default 'pending'
+    check (x_status in ('pending', 'published', 'failed', 'skipped')),
+  x_attempts integer not null default 0,
+  x_next_attempt_at timestamptz,
+  x_last_error text,
+  x_published_at timestamptz,
+  x_external_id text,
+  ig_status text not null default 'pending'
+    check (ig_status in ('pending', 'published', 'failed', 'skipped')),
+  ig_attempts integer not null default 0,
+  ig_next_attempt_at timestamptz,
+  ig_last_error text,
+  ig_published_at timestamptz,
+  ig_external_id text,
+  ig_story_external_id text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- Deduplicación por id de nota, slug, URL y hash normalizado del título.
+create unique index if not exists social_queue_article_id_unique
+  on public.social_queue (article_id);
+create unique index if not exists social_queue_slug_unique
+  on public.social_queue (slug);
+create unique index if not exists social_queue_url_unique
+  on public.social_queue (url);
+create unique index if not exists social_queue_title_hash_unique
+  on public.social_queue (title_hash);
+create index if not exists social_queue_created_at_idx
+  on public.social_queue (created_at);
+
+alter table public.social_queue enable row level security;
+
+revoke all on table public.social_queue from anon, authenticated;
+grant select, insert, update, delete on table public.social_queue to service_role;
+
 -- Secuencias (por si las tablas usan id numérico con identity/serial).
 grant usage, select on all sequences in schema public to service_role;
 

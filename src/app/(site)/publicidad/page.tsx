@@ -83,7 +83,7 @@ export default function AdvertisingPage() {
             al equipo comercial.
           </p>
           <a
-            href="mailto:redaccion@celiad.com.ar?subject=Publicidad"
+            href="mailto:redaccion@celiad.online?subject=Publicidad"
             className="mt-4 inline-flex bg-brand px-5 py-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-brand-dark"
           >
             Consulta comercial

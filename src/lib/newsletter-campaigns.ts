@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readDataFile, writeDataFile } from "./data-store";
 import { formatLongDate, getDateKey } from "./format";
 import type { NewsArticle } from "./news-types";
+import { getSiteUrl } from "./site-url";
 import type { Subscriber } from "./subscribers";
 
 const MAX_ARTICLES_PER_EMAIL = 6;
@@ -87,9 +88,7 @@ export async function getTodayCampaign() {
 export function getNewsletterConfig() {
   const apiKey = process.env.RESEND_API_KEY?.trim() || "";
   const from = process.env.NEWSLETTER_FROM_EMAIL?.trim() || "";
-  const siteUrl = (
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000"
-  ).replace(/\/+$/, "");
+  const siteUrl = getSiteUrl();
 
   return {
     apiKey,

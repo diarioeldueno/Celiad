@@ -105,10 +105,10 @@ export default function PrivacyPage() {
           <p className="mt-2">
             Las consultas sobre privacidad se reciben en{" "}
             <a
-              href="mailto:redaccion@celiad.com.ar"
+              href="mailto:redaccion@celiad.online"
               className="text-brand underline decoration-brand/30 underline-offset-4"
             >
-              redaccion@celiad.com.ar
+              redaccion@celiad.online
             </a>{" "}
             o en el{" "}
             <Link

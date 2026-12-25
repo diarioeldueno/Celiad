@@ -16,7 +16,7 @@ import type { NewsArticle, NewsSource } from "./news-types";
 
 const WIKI_API = "https://es.wikipedia.org/w/api.php";
 const WIKI_USER_AGENT =
-  "CELIAD/1.0 (edición diaria; contacto@celiad.com)";
+  "CELIAD/1.0 (edición diaria; +https://celiad.online)";
 const WIKI_TIMEOUT_MS = 15_000;
 const EFEMERIDES_CATEGORY = "Informes especiales" as const;
 const MAX_EVENTS = 14;

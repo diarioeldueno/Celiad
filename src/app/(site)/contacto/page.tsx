@@ -63,10 +63,10 @@ export default function ContactPage() {
               Correo directo
             </h2>
             <a
-              href="mailto:redaccion@celiad.com.ar"
+              href="mailto:redaccion@celiad.online"
               className="mt-2 block break-words font-serif text-lg font-bold text-ink underline decoration-rule underline-offset-4 transition-colors hover:text-brand hover:decoration-brand"
             >
-              redaccion@celiad.com.ar
+              redaccion@celiad.online
             </a>
             <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
               Respondemos de lunes a viernes. Para temas urgentes, aclaralo en

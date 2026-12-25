@@ -67,7 +67,7 @@ export async function sendContactMessageAction(
     );
     return {
       error:
-        "No pudimos guardar tu mensaje. Probá de nuevo en unos minutos o escribinos a redaccion@celiad.com.ar.",
+        "No pudimos guardar tu mensaje. Probá de nuevo en unos minutos o escribinos a redaccion@celiad.online.",
       values,
       attempt,
     };

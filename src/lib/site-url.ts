@@ -1,3 +1,5 @@
+const FALLBACK_SITE_URL = "https://celiad.online";
+
 function normalizeCandidate(value: string | undefined) {
   const trimmed = value?.trim() ?? "";
   if (!trimmed) return "";
@@ -20,7 +22,7 @@ function normalizeCandidate(value: string | undefined) {
  * 1. NEXT_PUBLIC_SITE_URL (configuración explícita)
  * 2. VERCEL_PROJECT_PRODUCTION_URL (dominio de producción de Vercel)
  * 3. VERCEL_URL (dominio del deployment actual)
- * 4. localhost para desarrollo
+ * 4. Dominio oficial https://celiad.online
  */
 export function getSiteUrl() {
   const candidates = [
@@ -42,7 +44,16 @@ export function getSiteUrl() {
     }
   }
 
-  return "https://celiad.vercel.app";
+  return FALLBACK_SITE_URL;
+}
+
+/** Host público sin protocolo, por ejemplo `celiad.online`. */
+export function getSiteHost() {
+  try {
+    return new URL(getSiteUrl()).host;
+  } catch {
+    return new URL(FALLBACK_SITE_URL).host;
+  }
 }
 
 export function absoluteUrl(pathname = "/") {

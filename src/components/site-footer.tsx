@@ -208,10 +208,10 @@ export function SiteFooter() {
             <ul className="mt-4 space-y-2.5 text-sm text-white/65">
               <li>
                 <a
-                  href="mailto:redaccion@celiad.com.ar"
+                  href="mailto:redaccion@celiad.online"
                   className="break-words transition-colors hover:text-white"
                 >
-                  redaccion@celiad.com.ar
+                  redaccion@celiad.online
                 </a>
               </li>
               <li>

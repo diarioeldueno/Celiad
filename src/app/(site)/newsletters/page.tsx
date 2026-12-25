@@ -281,10 +281,10 @@ async function NewslettersContent() {
                   Cada correo incluye un enlace personal para darte de baja con
                   un clic. También podés escribirnos a{" "}
                   <a
-                    href="mailto:redaccion@celiad.com.ar"
+                    href="mailto:redaccion@celiad.online"
                     className="font-semibold text-brand underline-offset-4 hover:underline"
                   >
-                    redaccion@celiad.com.ar
+                    redaccion@celiad.online
                   </a>
                   .
                 </dd>

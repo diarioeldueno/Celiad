@@ -473,6 +473,29 @@ export async function getHomeNews() {
   return { news, featured, breaking, secondary };
 }
 
+/**
+ * Registra la nota en la cola de redes (con deduplicación) y dispara una
+ * pasada del planificador. Nunca interrumpe el guardado de la noticia: si la
+ * cola falla, se registra un aviso y la operación principal continúa.
+ */
+async function queueArticleInSocial(article: NewsArticle | null) {
+  if (!article) return;
+
+  try {
+    const { syncSocialQueueForArticle } = await import("./social-queue");
+    const result = await syncSocialQueueForArticle(article);
+    if (result.action === "disabled") return;
+
+    const { triggerSocialQueueProcessing } = await import("./social-trigger");
+    triggerSocialQueueProcessing("noticia");
+  } catch (error) {
+    console.warn(
+      "[redes] No se pudo encolar la noticia.",
+      error instanceof Error ? error.message : error,
+    );
+  }
+}
+
 export async function createNews(input: NewsInput) {
   if (!isRealNewsImage(input.image)) {
     throw new Error(REAL_IMAGE_REQUIRED_MESSAGE);
@@ -494,10 +517,11 @@ export async function createNews(input: NewsInput) {
       await unsetOtherSectionFeatured(article.category, article.id);
     }
 
+    await queueArticleInSocial(article);
     return article;
   }
 
-  return mutateLocal((news) => {
+  const created = await mutateLocal((news) => {
     const article: NewsArticle = {
       id: randomUUID(),
       slug: uniqueSlug(slugify(input.title), new Set(news.map((item) => item.slug)), randomUUID()),
@@ -544,6 +568,9 @@ export async function createNews(input: NewsInput) {
     news.push(article);
     return article;
   });
+
+  await queueArticleInSocial(created);
+  return created;
 }
 
 export async function updateNews(id: string, input: NewsInput) {
@@ -613,10 +640,12 @@ export async function updateNews(id: string, input: NewsInput) {
       await unsetOtherSectionFeatured(input.category, id);
     }
 
-    return rowToArticle(data as NoticiaRow);
+    const updated = rowToArticle(data as NoticiaRow);
+    await queueArticleInSocial(updated);
+    return updated;
   }
 
-  return mutateLocal((news) => {
+  const updated = await mutateLocal((news) => {
     const article = news.find((item) => item.id === id);
     if (!article) return null;
 
@@ -667,6 +696,9 @@ export async function updateNews(id: string, input: NewsInput) {
 
     return article;
   });
+
+  await queueArticleInSocial(updated);
+  return updated;
 }
 
 /**
@@ -770,10 +802,12 @@ export async function setNewsVisibility(
       );
     }
 
-    return data ? rowToArticle(data as NoticiaRow) : null;
+    const updated = data ? rowToArticle(data as NoticiaRow) : null;
+    await queueArticleInSocial(updated);
+    return updated;
   }
 
-  return mutateLocal((news) => {
+  const updated = await mutateLocal((news) => {
     const article = news.find((item) => item.id === id);
     if (!article) return null;
 
@@ -788,6 +822,9 @@ export async function setNewsVisibility(
     article.updatedAt = now;
     return article;
   });
+
+  await queueArticleInSocial(updated);
+  return updated;
 }
 
 export async function deleteNews(id: string) {

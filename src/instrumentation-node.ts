@@ -21,8 +21,11 @@ type SchedulerState = {
 };
 
 const GLOBAL_KEY = "__celiadDailyScheduler";
+const SOCIAL_GLOBAL_KEY = "__celiadSocialScheduler";
 const DEFAULT_INTERVAL_MINUTES = 60;
+const DEFAULT_SOCIAL_POLL_MINUTES = 5;
 const STARTUP_DELAY_MS = 45_000;
+const SOCIAL_STARTUP_DELAY_MS = 25_000;
 
 function state(): SchedulerState {
   const globalObject = globalThis as typeof globalThis & {
@@ -102,6 +105,13 @@ async function runOnce() {
     );
 
     for (const line of report.notes) console.log(`[edición diaria] ${line}`);
+
+    try {
+      const { processSocialQueue } = await import("./lib/social-processor");
+      await processSocialQueue();
+    } catch (error) {
+      console.warn("[redes] No se pudo procesar la cola tras la edición.", error);
+    }
   } catch (error) {
     current.lastResult =
       error instanceof Error ? error.message : "Error desconocido";
@@ -143,6 +153,131 @@ export function startDailyScheduler() {
 /** Solo para pruebas y para el panel de administración. */
 export function getDailySchedulerState() {
   const current = state();
+  return {
+    started: current.started,
+    running: current.running,
+    runs: current.runs,
+    lastRunAt: current.lastRunAt,
+    lastResult: current.lastResult,
+  };
+}
+
+type SocialSchedulerState = {
+  started: boolean;
+  running: boolean;
+  timer: NodeJS.Timeout | null;
+  startupTimer: NodeJS.Timeout | null;
+  lastRunAt: string | null;
+  lastResult: string | null;
+  runs: number;
+};
+
+function socialState(): SocialSchedulerState {
+  const globalObject = globalThis as typeof globalThis & {
+    [SOCIAL_GLOBAL_KEY]?: SocialSchedulerState;
+  };
+
+  if (!globalObject[SOCIAL_GLOBAL_KEY]) {
+    globalObject[SOCIAL_GLOBAL_KEY] = {
+      started: false,
+      running: false,
+      timer: null,
+      startupTimer: null,
+      lastRunAt: null,
+      lastResult: null,
+      runs: 0,
+    };
+  }
+
+  return globalObject[SOCIAL_GLOBAL_KEY];
+}
+
+function socialShouldStart() {
+  const queueSetting = process.env.SOCIAL_QUEUE_ENABLED?.trim().toLowerCase();
+  if (queueSetting === "0" || queueSetting === "false" || queueSetting === "off") {
+    return false;
+  }
+  if (process.env.DISABLE_DAILY_SCHEDULER === "1") return false;
+  if (process.env.DISABLE_SOCIAL_SCHEDULER === "1") return false;
+
+  const forced = process.env.SOCIAL_SCHEDULER_ENABLED === "1";
+  if (!forced && process.env.VERCEL === "1") return false;
+  if (!forced && process.env.NODE_ENV !== "production") return false;
+
+  return true;
+}
+
+function socialPollMs() {
+  const configured = Number(process.env.SOCIAL_SCHEDULER_POLL_MINUTES);
+  const minutes =
+    Number.isFinite(configured) && configured >= 1
+      ? configured
+      : DEFAULT_SOCIAL_POLL_MINUTES;
+
+  return minutes * 60 * 1000;
+}
+
+async function runSocialOnce() {
+  const current = socialState();
+  if (current.running) return;
+
+  current.running = true;
+
+  try {
+    const { processSocialQueue } = await import("./lib/social-processor");
+    const report = await processSocialQueue();
+    current.lastRunAt = report.ranAt;
+    current.lastResult = `X ${report.x.status} (${report.x.publishedToday}/${report.x.dailyLimit}) · IG ${report.ig.status} (${report.ig.publishedToday}/${report.ig.dailyLimit})`;
+    current.runs += 1;
+
+    const processedX = report.x.items.length + (report.x.skippedUnconfigured ?? 0);
+    const processedIg = report.ig.items.length + (report.ig.skippedUnconfigured ?? 0);
+    if (processedX > 0 || processedIg > 0) {
+      console.log(
+        `[redes] Cola: X ${report.x.status}, IG ${report.ig.status}. ` +
+          `${report.x.message ?? ""} ${report.ig.message ?? ""}`.trim(),
+      );
+    }
+  } catch (error) {
+    current.lastResult =
+      error instanceof Error ? error.message : "Error desconocido";
+    console.error("[redes] La pasada del planificador social falló:", error);
+  } finally {
+    current.running = false;
+  }
+}
+
+/**
+ * Planificador local de la cola de redes. En Vercel lo ideal es el cron
+ * `/api/cron/social`; esto permite que `next start` drene la cola cada pocos
+ * minutos sin intervención manual.
+ */
+export function startSocialScheduler() {
+  if (!socialShouldStart()) return;
+
+  const current = socialState();
+  if (current.started) return;
+
+  current.started = true;
+
+  current.startupTimer = setTimeout(() => {
+    void runSocialOnce();
+  }, SOCIAL_STARTUP_DELAY_MS);
+  current.startupTimer.unref?.();
+
+  current.timer = setInterval(() => {
+    void runSocialOnce();
+  }, socialPollMs());
+  current.timer.unref?.();
+
+  console.log(
+    `[redes] Planificador social activo: cada ${Math.round(socialPollMs() / 60_000)} minutos.`,
+  );
+}
+
+/** Solo para pruebas y para el panel de administración. */
+export function getSocialSchedulerState() {
+  const current = socialState();
   return {
     started: current.started,
     running: current.running,

@@ -5,28 +5,18 @@ import { absoluteUrl, getSiteUrl } from "@/lib/site-url";
 import { escapeXml } from "@/lib/xml";
 
 /**
- * Tope de publicaciones diarias en el feed; configurable por entorno.
+ * Feed RSS pensado para automatizar publicaciones en X.
+ *
+ * Incluye todas las notas públicas de las últimas 24 horas, sin cupo ni
+ * recorte por importancia: la generación de feeds y placas queda siempre
+ * activa y no depende de la cola ni del rate limiter de X/Instagram.
  *
  * La ruta es dinámica en cada request: `connection()` dentro del handler lo
  * garantiza con Cache Components de Next 16, que no admite el segment config
  * `dynamic = "force-dynamic"` en route handlers.
  */
-const DEFAULT_MAX_POSTS_PER_DAY = 12;
 const X_WINDOW_MS = 24 * 60 * 60 * 1000;
-const MIN_IMPORTANCE_SCORE = 7;
 const FUTURE_TOLERANCE_MS = 60 * 1000;
-
-function resolveDailyLimit() {
-  const raw = process.env.X_MAX_POSTS_PER_DAY?.trim();
-  if (!raw) return DEFAULT_MAX_POSTS_PER_DAY;
-
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return DEFAULT_MAX_POSTS_PER_DAY;
-  }
-
-  return parsed;
-}
 
 function validTimestamp(value: string) {
   const time = new Date(value).getTime();
@@ -34,18 +24,15 @@ function validTimestamp(value: string) {
 }
 
 /**
- * Feed RSS pensado para automatizar publicaciones en X.
- *
- * Toma las notas públicas de las últimas 24 horas con importanceScore >= 7,
- * ordenadas por relevancia y fecha, con un tope diario configurable. El título
- * del ítem es exactamente el mismo texto que usa el botón "Compartir en X".
+ * Toma las notas públicas de las últimas 24 horas, ordenadas por relevancia y
+ * fecha. El título del ítem es exactamente el mismo texto que usa el botón
+ * "Compartir en X".
  */
 export async function GET() {
   await connection();
 
   const now = Date.now();
   const since = now - X_WINDOW_MS;
-  const limit = resolveDailyLimit();
 
   const articles = (await getPublicNews())
     .filter((article) => {
@@ -53,8 +40,7 @@ export async function GET() {
       return (
         Number.isFinite(time) &&
         time >= since &&
-        time <= now + FUTURE_TOLERANCE_MS &&
-        article.importanceScore >= MIN_IMPORTANCE_SCORE
+        time <= now + FUTURE_TOLERANCE_MS
       );
     })
     .sort((a, b) => {
@@ -62,8 +48,7 @@ export async function GET() {
         return b.importanceScore - a.importanceScore;
       }
       return validTimestamp(b.publishedAt) - validTimestamp(a.publishedAt);
-    })
-    .slice(0, limit);
+    });
 
   const siteUrl = getSiteUrl();
   const items = articles

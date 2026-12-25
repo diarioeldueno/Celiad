@@ -9,7 +9,7 @@ import {
   SITE_DESCRIPTION,
   SITE_NAME,
 } from "@/lib/seo";
-import { getSiteUrl } from "@/lib/site-url";
+import { absoluteUrl, getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const inter = Inter({
@@ -25,6 +25,7 @@ const playfair = Playfair_Display({
 });
 
 const siteUrl = getSiteUrl();
+const defaultOgImage = absoluteUrl(DEFAULT_OG_IMAGE_PATH);
 const homeTitle = "CELIAD | Noticias de Argentina y el mundo";
 const googleVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim();
 
@@ -66,7 +67,7 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: DEFAULT_OG_IMAGE_PATH,
+        url: defaultOgImage,
         width: DEFAULT_OG_IMAGE_WIDTH,
         height: DEFAULT_OG_IMAGE_HEIGHT,
         alt: DEFAULT_OG_IMAGE_ALT,
@@ -79,7 +80,7 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: DEFAULT_OG_IMAGE_PATH,
+        url: defaultOgImage,
         width: DEFAULT_OG_IMAGE_WIDTH,
         height: DEFAULT_OG_IMAGE_HEIGHT,
         alt: DEFAULT_OG_IMAGE_ALT,

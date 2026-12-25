@@ -1,6 +1,7 @@
 import { after, connection } from "next/server";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { runDailyEdition } from "@/lib/daily-edition";
+import { processSocialQueue } from "@/lib/social-processor";
 
 export const maxDuration = 300;
 
@@ -19,6 +20,12 @@ async function handle(request: Request, mode: "refresh" | "close") {
       await runDailyEdition({ mode, dryRun });
     } catch (error) {
       console.error("[edición diaria]", error);
+    }
+
+    try {
+      await processSocialQueue();
+    } catch (error) {
+      console.error("[redes] No se pudo procesar la cola tras la edición.", error);
     }
   });
 

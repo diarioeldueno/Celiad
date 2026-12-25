@@ -16,6 +16,7 @@ import {
 import { getArticleParagraphs } from "@/lib/news-content";
 import { getPublicNewsArticles, isBreakingActive } from "@/lib/news";
 import { buildPageMetadata } from "@/lib/seo";
+import { getSiteHost } from "@/lib/site-url";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Edición impresa",
@@ -114,6 +115,7 @@ async function PrintEditionContent() {
   const bottom = rest.slice(5, 8);
   const mainParagraphs = getArticleParagraphs(main.body).slice(0, 3);
   const volanta = main.volanta?.trim() || main.category;
+  const siteHost = getSiteHost();
 
   return (
     <div className="print-edition mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
@@ -161,7 +163,7 @@ async function PrintEditionContent() {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-ink py-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">
           <span className="text-brand">{main.category}</span>
           <span>Edición de hoy</span>
-          <span>celiad.com.ar</span>
+          <span>{siteHost}</span>
         </div>
       </header>
 
@@ -217,7 +219,7 @@ async function PrintEditionContent() {
           </div>
 
           <p className="mt-5 text-right text-[9px] font-bold uppercase tracking-[0.14em] text-zinc-500">
-            <ArticleLink slug={main.slug}>La nota completa, en celiad.com.ar →</ArticleLink>
+            <ArticleLink slug={main.slug}>La nota completa, en {siteHost} →</ArticleLink>
           </p>
         </article>
 

@@ -85,6 +85,12 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               Contactos
             </Link>
             <Link
+              href="/admin/redes"
+              className="px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/65 transition-colors hover:text-white"
+            >
+              Redes
+            </Link>
+            <Link
               href="/"
               className="px-3 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/65 transition-colors hover:text-white"
             >

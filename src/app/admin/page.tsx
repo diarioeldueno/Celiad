@@ -209,6 +209,13 @@ function AdminNewsRow({ article }: { article: NewsArticle }) {
               Ver
             </Link>
           )}
+          <Link
+            href={`/admin/${article.id}/editar#instagram`}
+            className="text-[10px] font-bold uppercase tracking-[0.12em] text-brand transition-colors hover:text-brand-dark"
+            title="Piezas y caption de Instagram"
+          >
+            Instagram
+          </Link>
           <ArticleVisibilityActions
             id={article.id}
             title={article.title}

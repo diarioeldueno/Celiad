@@ -207,7 +207,7 @@ async function extractPage(urlValue: string): Promise<PageSource> {
     cache: "no-store",
     headers: {
       "User-Agent":
-        "Mozilla/5.0 (compatible; CeliadBot/1.0; +https://celiad.com.ar)",
+        "Mozilla/5.0 (compatible; CeliadBot/1.0; +https://celiad.online)",
       Accept: "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5",
       "Accept-Language": "es-AR,es;q=0.9",
     },
@@ -512,7 +512,7 @@ async function fetchEfemerides(
     headers: {
       Accept: "application/json",
       "User-Agent":
-        "Mozilla/5.0 (compatible; CeliadBot/1.0; +https://celiad.com.ar)",
+        "Mozilla/5.0 (compatible; CeliadBot/1.0; +https://celiad.online)",
     },
   });
 

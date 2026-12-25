@@ -228,7 +228,7 @@ export function buildSiteJsonLd() {
           "@type": "ContactPoint",
           contactType: "Redacción",
           url: absoluteUrl("/contacto"),
-          email: "redaccion@celiad.com.ar",
+          email: "redaccion@celiad.online",
           availableLanguage: ["es"],
         },
       },

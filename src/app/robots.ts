@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { absoluteUrl, getSiteUrl } from "@/lib/site-url";
+import { absoluteUrl } from "@/lib/site-url";
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -27,6 +27,5 @@ export default function robots(): MetadataRoute.Robots {
       absoluteUrl("/sitemap.xml"),
       absoluteUrl("/news-sitemap.xml"),
     ],
-    host: getSiteUrl(),
   };
 }

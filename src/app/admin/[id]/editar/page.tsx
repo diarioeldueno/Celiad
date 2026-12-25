@@ -5,7 +5,9 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { DeleteNewsForm } from "@/components/admin/delete-news-form";
 import { ArticleVisibilityActions } from "@/components/admin/article-visibility-actions";
+import { InstagramAssetsPanel } from "@/components/admin/instagram-assets-panel";
 import { NewsForm } from "@/components/admin/news-form";
+import { buildInstagramAssets } from "@/lib/instagram";
 import { isArticlePublic, getNewsById } from "@/lib/news";
 
 export const metadata: Metadata = {
@@ -71,7 +73,12 @@ async function EditNewsContent({ params }: EditNewsPageProps) {
         )}
       </header>
 
-      <div className="mt-6">
+      <InstagramAssetsPanel
+        assets={buildInstagramAssets(article)}
+        isPublic={isPublic}
+      />
+
+      <div className="mt-10">
         <NewsForm article={article} />
       </div>
 

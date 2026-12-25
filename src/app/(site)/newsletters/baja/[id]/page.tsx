@@ -80,10 +80,10 @@ async function UnsubscribeContent({ params }: UnsubscribePageProps) {
               incompleto. Si todavía recibís el newsletter y querés darte de
               baja, escribinos a{" "}
               <a
-                href="mailto:redaccion@celiad.com.ar"
+                href="mailto:redaccion@celiad.online"
                 className="font-semibold text-brand underline-offset-4 hover:underline"
               >
-                redaccion@celiad.com.ar
+                redaccion@celiad.online
               </a>
               .
             </p>

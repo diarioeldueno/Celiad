@@ -108,10 +108,10 @@ export default function TermsPage() {
             sitio o en la normativa. La versión vigente es la publicada en esta
             página. Las consultas se reciben en{" "}
             <a
-              href="mailto:redaccion@celiad.com.ar"
+              href="mailto:redaccion@celiad.online"
               className="text-brand underline decoration-brand/30 underline-offset-4"
             >
-              redaccion@celiad.com.ar
+              redaccion@celiad.online
             </a>{" "}
             o en el{" "}
             <Link

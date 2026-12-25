@@ -77,7 +77,7 @@ export default function WorkWithUsPage() {
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <a
-            href="mailto:redaccion@celiad.com.ar?subject=Trabaj%C3%A1%20con%20nosotros"
+            href="mailto:redaccion@celiad.online?subject=Trabaj%C3%A1%20con%20nosotros"
             className="inline-flex bg-brand px-5 py-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-brand-dark"
           >
             Enviar postulación
